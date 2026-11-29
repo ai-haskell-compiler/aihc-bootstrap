@@ -499,6 +499,27 @@ failsOnFirstLine sds = case sds of
   SAnnPush _ s -> failsOnFirstLine s
   SAnnPop s -> failsOnFirstLine s
 
+-- Every line break is a line break, with no indentation and no choices:
+-- the second of each Union, the first of each FlatAlt.
+layoutCompact :: Doc ann1 -> SimpleDocStream ann2
+layoutCompact doc = scan 0 [doc]
+  where
+    scan _ [] = SEmpty
+    scan !col (d:ds) = case d of
+        Fail            -> SFail
+        Empty           -> scan col ds
+        Char c          -> SChar c (scan (col+1) ds)
+        Text l t        -> let !col' = col+l in SText l t (scan col' ds)
+        FlatAlt x _     -> scan col (x:ds)
+        Line            -> SLine 0 (scan 0 ds)
+        Cat x y         -> scan col (x:y:ds)
+        Nest _ x        -> scan col (x:ds)
+        Union _ y       -> scan col (y:ds)
+        Column f        -> scan col (f col:ds)
+        WithPageWidth f -> scan col (f Unbounded : ds)
+        Nesting f       -> scan col (f 0 : ds)
+        Annotated _ x   -> scan col (x:ds)
+
 -- Lays the document out, taking the first of two choices whenever the
 -- function says it fits. The function is given the indentation of the
 -- current line, the current column, the indentation the second choice
