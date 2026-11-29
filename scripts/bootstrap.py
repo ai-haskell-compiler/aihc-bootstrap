@@ -10,7 +10,15 @@ package's archive, the SHA-256 of its .cabal file, and the packages it
 needs. The kind is core (one of AIHC's own core libraries), hackage (where
 is the revision of the .cabal file) or local (where is a directory of this
 repository). The plan is AIHC's own, with the hackage and pretty-ui flags
-off: aihc plan bin/aihc --executable aihc.
+off, made in vendor/aihc with its cabal.project less the lines that turn on
+tests and aihc-tc's fuzz flag, saved as boot.project:
+
+    aihc plan bin/aihc --executable aihc --project-file boot.project
+      --constraint 'aihc -hackage' --constraint 'aihc -pretty-ui'
+      --constraint 'text ==2.1.4'
+
+text is held at the version of the earlier plans, which the lock file of
+AIHC 0.3.1 has for macOS too; Hackage has a newer one since.
 
 The interpreted AIHC does not talk to Hackage. So the sources are fetched
 here, checked against the plan, and put in one directory, the workspace,
