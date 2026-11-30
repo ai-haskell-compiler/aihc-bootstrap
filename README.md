@@ -75,13 +75,12 @@ This builds AIHC with AIHC in the interpreter and leaves the compiler in
   earlier run in `bootstrap/timings.tsv`. It can be started and quit at
   any time; `--once` prints the state once instead.
 
-All of it is about 4 hours of processor time. The longest chain of
-packages that need each other is 3 hours, of which AIHC's own library and
-executable are 1.1. The compiler that comes out is, byte for byte, the one
-that the released AIHC 0.3.0 builds from the same plan
-(`--runner path/to/aihc --out build/native`), and so is every object file
-on the way. Only the build metadata differs: timestamps, and hashes of
-command lines that hold the output directory.
+All of it is about 4.5 hours of processor time. The longest chain of
+packages that need each other is 3.4 hours, of which AIHC's own library
+and executable are 1.2. The compiler that comes out is, byte for byte, the one
+that the released AIHC 0.3.1 builds from the same plan
+(`--runner path/to/aihc --out build/native`), and so is every file in the
+store on the way. Only the `.times` files of the build directories differ.
 
 ## Type classes without dictionaries
 
