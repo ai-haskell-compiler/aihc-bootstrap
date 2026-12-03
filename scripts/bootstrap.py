@@ -3,7 +3,7 @@
 bootstrap/plan.tsv, as many at once as their dependencies allow, and last
 the aihc library with its executable.
 
-usage: bootstrap.py [--jobs N] [--out DIR] [--runner COMMAND]
+usage: bootstrap.py [--jobs N] [--out DIR] [--runner COMMAND] [-O LEVEL] [--full]
 
 A line of the plan: name, version, kind, where, the SHA-256 of the
 package's archive, the SHA-256 of its .cabal file, and the packages it
@@ -36,9 +36,23 @@ packages, the logs, results.tsv with when each package started and how long
 it took, and the compiler, DIR/aihc. scripts/bootstrap-tui.py shows the
 progress of a run from these files. A run that is started again goes on after the
 packages that are done. The runner (sh scripts/run-aihc.sh) is the command
-that AIHC's arguments are given to."""
+that AIHC's arguments are given to.
+
+-O sets the optimisation level of every package (0). --full builds the
+plan of bootstrap/plan-full.tsv instead, AIHC with its hackage and
+pretty-ui features: the same command with no flags turned off, made by
+scripts/plan-tsv.py. An AIHC that the interpreter built (-O 0) can then
+build, as the runner, an AIHC with all its features.
+
+With --full, Template Haskell splices run as native code
+(--unsafe-disable-th-sandbox for every package of the plan), not in AIHC's
+WebAssembly sandbox, which
+an AIHC without Hackage support cannot build. A splice then has all the
+access of the user who runs this script; the sources are those that the
+plan's hashes name."""
 import hashlib
 import json
+import re
 import os
 import shlex
 import shutil
@@ -49,7 +63,20 @@ import time
 import urllib.request
 
 HACKAGE = 'https://hackage.haskell.org/package/'
-CONSTRAINTS = ['--constraint', 'aihc -hackage', '--constraint', 'aihc -pretty-ui']
+FULL = '--full' in sys.argv
+# The flags of the plan. zlib is told, as AIHC's cabal.project tells it,
+# not to look for its C library with pkg-config.
+CONSTRAINTS = (['--constraint', 'zlib -pkg-config'] if FULL else
+               ['--constraint', 'aihc -hackage', '--constraint', 'aihc -pretty-ui'])
+# Every splice runs as native code, not in the WebAssembly sandbox: an AIHC
+# without Hackage support cannot build the sandbox's image, which looks for
+# its packages nowhere else. The native program of a module's splices looks
+# for them in the directory of the module's splice package, where the
+# packages of the workspace are put (native_splices).
+NOT_BUILT = ('test', 'tests', 'testsuite', 'test-suite', 'bench', 'benchmark', 'benchmarks')
+SPLICE_EXTENSIONS = re.compile(rb'\b(TemplateHaskell|QuasiQuotes)\b')
+# The name AIHC gives the host in a build root.
+HOST = 'arm64-macos-apple' if sys.platform == 'darwin' else 'amd64-linux-gnu'
 # hsc2hs from Hackage: the release, and the SHA-256 of its archive.
 HSC2HS = ('hsc2hs-0.68.10', '6f4e34d788fe2ca7091ee0a10307ee8a7c060a1ba890f2bffad16a7d4d5cef76')
 # What the C preprocessor is told about the platform when it reads hsc2hs.
@@ -75,7 +102,9 @@ runner = shlex.split(option('--runner', 'sh scripts/run-aihc.sh'))
 workspace = out + '/workspace'
 store = out + '/store'
 
-rows = [line.rstrip('\n').split('\t') for line in open(here + '/bootstrap/plan.tsv')]
+level = option('-O', '0')
+plan = here + ('/bootstrap/plan-full.tsv' if FULL else '/bootstrap/plan.tsv')
+rows = [line.rstrip('\n').split('\t') for line in open(plan)]
 info = {row[0]: row for row in rows}
 needs = {row[0]: [d for d in row[6].split(',') if d] for row in rows}
 
@@ -141,6 +170,65 @@ def prepare_hsc2hs():
     return directory
 
 
+def splice_modules():
+    """The modules of the plan's packages that may have splices: those
+    that turn on Template Haskell or quasi-quotes, or every module of a
+    package whose .cabal file turns them on for all."""
+    if not hasattr(splice_modules, 'found'):
+        found = set()
+        for name, _, kind, where, _, _, _ in rows:
+            if kind == 'core':
+                continue
+            directory = workspace + '/' + name
+            cabal = [f for f in os.listdir(directory) if f.endswith('.cabal')]
+            everywhere = any(SPLICE_EXTENSIONS.search(open(directory + '/' + f, 'rb').read())
+                             for f in cabal)
+            for root, folders, files in os.walk(directory):
+                # Tests and benchmarks are not built.
+                folders[:] = [f for f in folders if f.lower() not in NOT_BUILT]
+                for file in files:
+                    if not file.endswith(('.hs', '.lhs', '.hsc')):
+                        continue
+                    source = open(os.path.join(root, file), 'rb').read()
+                    module = re.search(rb'^module\s+([A-Z][\w.]*)', source, re.M)
+                    if module and (everywhere or SPLICE_EXTENSIONS.search(source)):
+                        found.add((name, module.group(1).decode()))
+        splice_modules.found = sorted(found)
+    return splice_modules.found
+
+
+def closure(name):
+    """The package and every package that it needs, directly or not."""
+    known, todo = set(), [name]
+    while todo:
+        package = todo.pop()
+        if package not in known:
+            known.add(package)
+            todo += needs.get(package, [])
+    return {'aihc' if package == 'aihc-stage1' else package for package in known}
+
+
+def native_splices(name):
+    """The flags that run every splice as native code. The native program
+    of a module's splices looks for packages in the directory of the
+    module's splice package, so the workspace's packages that the module's
+    package needs are linked there."""
+    arguments = []
+    for package in info:
+        arguments += ['--unsafe-disable-th-sandbox', 'aihc' if package == 'aihc-stage1' else package]
+    wanted = closure(name)
+    for package, module in splice_modules():
+        if package not in wanted:
+            continue
+        splices = '%s/target-%s/%s/splices/%s/%s' % (out, name, HOST, package, module)
+        os.makedirs(splices, exist_ok=True)
+        # The splices need no more than the package needs.
+        for entry in closure(package):
+            if os.path.lexists(workspace + '/' + entry) and not os.path.lexists(splices + '/' + entry):
+                os.symlink(workspace + '/' + entry, splices + '/' + entry)
+    return arguments
+
+
 def command(name):
     _, _, kind, where, _, _, _ = info[name]
     if name == 'aihc-stage1':
@@ -153,11 +241,15 @@ def command(name):
         arguments = ['install', here + '/vendor/aihc/core-libs/' + name]
     elif kind == 'hackage':
         arguments = ['install', workspace + '/' + name, '--immutable']
+        if FULL:
+            arguments += CONSTRAINTS
     else:
         arguments = ['install', here + '/' + where, '--immutable'] + CONSTRAINTS
+    if FULL:
+        arguments += native_splices(name)
     return ['/usr/bin/time', '-p'] + runner + arguments + [
         '--workspace', workspace, '--store', store,
-        '--build-root', out + '/target-' + name, '-O', '0']
+        '--build-root', out + '/target-' + name, '-O', level]
 
 
 def build():

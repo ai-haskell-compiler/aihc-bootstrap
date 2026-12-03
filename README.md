@@ -82,6 +82,34 @@ that the released AIHC 0.3.1 builds from the same plan
 (`--runner path/to/aihc --out build/native`), and so is every file in the
 store on the way. Only the `.times` files of the build directories differ.
 
+### AIHC with all its features
+
+The compiler above has no Hackage support and no pretty output. It can
+build the one that has them:
+
+```sh
+AIHC_CORE_LIBS_ROOT=$PWD/vendor/aihc \
+  python3 scripts/bootstrap.py --full -O 1 --runner build/bootstrap/aihc --out build/full
+```
+
+`AIHC_CORE_LIBS_ROOT` tells the runner where the sources of AIHC's core
+libraries are, since that compiler does not carry them.
+
+- `--full` builds the plan of `bootstrap/plan-full.tsv`: AIHC's own plan
+  for its executable with no feature turned off, 136 packages.
+  `scripts/plan-tsv.py` makes such a plan from the output of `aihc plan`.
+- `-O LEVEL` sets the optimisation level of every package.
+- Template Haskell splices run as native code
+  (`--unsafe-disable-th-sandbox`), not in AIHC's WebAssembly sandbox. A
+  compiler without Hackage support cannot build the sandbox's image. A
+  splice then has all the access of the user who runs the build; its
+  source is the one that the plan's hashes name.
+- `python3 scripts/bootstrap-tui.py --full --out build/full` follows such
+  a run.
+
+The compiler that this gives can then build AIHC at `-O 2` with AIHC's own
+`scripts/self-compile-stage.sh`, as AIHC's releases are built.
+
 ## Type classes without dictionaries
 
 Types are passed at run time. The type pass (`src/infer.c`) does not look for
@@ -129,7 +157,9 @@ are therefore never looked at.
 | `vendor/` | AIHC and its libraries `aihc-parser`, `aihc-cpp` and `aihc-cabal-syntax`: submodules, each pinned to a commit |
 | `bootstrap/plan.tsv` | The packages AIHC is made of, in the order they are built, with the hashes of their sources |
 | `scripts/run-aihc.sh` | Runs AIHC in the interpreter |
+| `bootstrap/plan-full.tsv` | The same for AIHC with all its features |
 | `scripts/bootstrap.py` | Builds AIHC with it |
+| `scripts/plan-tsv.py` | Makes a plan from the output of `aihc plan` |
 | `tests/` | `NAME.hs` with the expected output in `NAME.stdout` |
 
 ## Tests
