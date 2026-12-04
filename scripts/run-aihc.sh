@@ -1,12 +1,14 @@
 #!/bin/sh
 # Runs AIHC in the interpreter. The arguments are AIHC's own command line.
 # AIHC_BOOTSTRAP_FLAGS=--survey reports what is unsupported instead of running.
+# AIHC_INTERPRETER is the interpreter's executable, which the flake builds
+# (nix run .#run-aihc and the other apps set it).
 #
 # The source directories are those of the aihc library and its first-party
 # dependencies, with the hackage and pretty-ui flags off. A directory after
 # +OverloadedStrings has that extension on, as the package's .cabal file
 # says. AIHC and its three libraries are the submodules in vendor/, pinned
-# to one commit each (git submodule update --init); set AIHC to use another
+# to one commit each; set AIHC to use another
 # checkout, with aihc-parser, aihc-cpp and aihc-cabal-syntax beside it.
 #
 # AIHC looks for its core libraries in core-libs/ of the directory it is
@@ -71,4 +73,4 @@ for directory in $reversed; do
 	esac
 done
 # shellcheck disable=SC2086
-exec "$here/build/aihc-bootstrap" ${AIHC_BOOTSTRAP_FLAGS:-} "$@"
+exec "${AIHC_INTERPRETER:?AIHC_INTERPRETER names the interpreter: run nix run .#run-aihc}" ${AIHC_BOOTSTRAP_FLAGS:-} "$@"

@@ -17,7 +17,7 @@
 # bootstrap built (see the README).
 #
 # pkgs is the nixpkgs that AIHC pins (nix/pkgs.nix), and wasiSysroot AIHC's
-# sysroot for WASI from it (default.nix).
+# sysroot for WASI from it (nix/outputs.nix).
 {
   pkgs,
   wasiSysroot,
