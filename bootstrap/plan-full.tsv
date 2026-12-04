@@ -1,6 +1,7 @@
 aihc-rts	1.0.2	core				
 aihc-prim	0.13.0	core				aihc-rts
 aihc-base	4.21.2.0	core				aihc-prim
+aihc-bignum	1.3	core				aihc-base
 aihc-internal	9.1204.0	core				aihc-base
 aihc-template-haskell	2.23.0.0	core				aihc-base,aihc-internal
 OneTuple	0.4.3	hackage	0	643d1f48e63480ac6d03a8f0ab5976d66527c9b42b1fca81d1bf373d10099c6b	0f5620933850a78b849c0988cbfc2288ab3274b89084bf6681f514143d3f822a	aihc-base,aihc-prim,aihc-template-haskell
@@ -26,10 +27,9 @@ cryptohash-sha256	0.11.102.1	hackage	6	73a7dc7163871a80837495039a099967b11f5c4fe
 data-default	0.8.0.2	hackage	0	fa7d5de70ccef7381a7f17cd64948de1c24b620de13e1cd55c36c26949870799	d4a8c9ed574a43315262666c75efe1080e3913a653844d2a9ff36051a6211bee	aihc-base,containers
 data-default-class	0.2.0.0	hackage	0	0ae530c4fb0bd6c8a8ba399429ccd9c75f9c7696049117178f4ceeb2bd08d5b4	788dc5c0be3981ca83ad11206e300a77ae8a1c8b9bc4f9630f563d37f540ccbd	data-default
 dlist	1.0	hackage	2	173d637328bb173fcc365f30d29ff4a94292a1e0e5558aeb3dfc11de81510115	854727594c5a816ab3d10f15b1bc4fedaf9e3f7d1ef517a2bb9011f29ba261d2	aihc-base,deepseq
-ghc-bignum	1.3	hackage	0	bf404b93040d47d30fd032f854f68eeb6c72c912fb4a20c41534611522d59061	bd2040ad43b139bd966bf764e240a4b3f435b79dfc11d0342decd61932818142	
 groups	0.5.3	hackage	0	ce1e52a8be7effbd1f995eadf0ed34fa45c412656d372db8a38f9c955e43ac38	b536d995c65281f5b891a694213fe4abce2fcee71ebda08bb9ec9e334cdcc741	aihc-base
 half	0.3.3	hackage	3	f476049628d6ff79722fb073c01e85f2a11b2ef3835fdc3fc21a61f05d17ab02	16765413f84c0f63a528c0a93ffe28e077bb3672db67d6db15787985a5b64140	aihc-base,aihc-template-haskell,binary,deepseq
-integer-gmp	1.1	hackage	0	934f9547d82990d1da9e0950264e3b236d637bbe5cd788c2fb8a1abe51236339	a68cd9b27bca999f6be3fe6315c9d554002a67f822c3a4815864b75b4498e986	aihc-base,aihc-prim,ghc-bignum
+integer-gmp	1.1	hackage	0	934f9547d82990d1da9e0950264e3b236d637bbe5cd788c2fb8a1abe51236339	a68cd9b27bca999f6be3fe6315c9d554002a67f822c3a4815864b75b4498e986	aihc-base,aihc-bignum,aihc-prim
 integer-logarithms	1.0.5	hackage	0	66dff6f1f778fe1ec689139fe125cd4e6a95643734c651c891eafa2c50669459	870ce80a2e704f179bcda12ee106389a484100fac1534abfd587aaaa51978e6b	aihc-base,array
 network-byte-order	0.1.10	hackage	0	e0737a89bc6a121ed01b8450908ce97e8fe07f84b815859ee08eb67fe79fe578	d3fad360ad85b0ed468e66f0c1c791bae525afccff008d1820bc619e343972e8	aihc-base,bytestring
 parser-combinators	1.3.1	hackage	0	9c506cc38f9df0fc23a942e739ed1f0799fc6c54515d770de044168ecff740bf	b0b3ebcdfa8d2e0d83ff7b6fd55df7870d1182bd99ee84145f02cbf81786f8ea	aihc-base
@@ -70,9 +70,9 @@ http-types	0.12.6	hackage	0	b688042acb4e53f1f5efed26056cf1fdc3ae5dc6b85cfbe321ed
 parsec	3.1.18.0	hackage	1	402f9f133a71462678f9c257934f504f55e441d70c54a73ee70582182450d0af	28a0cb964cf4c14ac271982fa815bee21cb4ff39e8f2b97efe035e63ad6857aa	aihc-base,bytestring,mtl,text
 network-uri	2.6.4.2	hackage	1	9c188973126e893250b881f20e8811dca06c223c23402b06f7a1f2e995797228	6fffb57373962b5651a2db8b0af732098b3bf029a7ced76a9855615de2026588	aihc-base,aihc-template-haskell,deepseq,parsec,th-compat
 primitive	0.9.1.0	hackage	1	44b4de41813c7bc5db8a57f87c3612a069b65086946268ba165097252ebd3d76	756b222c715bc6ef5ba81fa69cdbaa20c5c53beb6f16f174b8bacc93a6d239f0	aihc-base,aihc-template-haskell,deepseq,transformers
-cborg	0.2.10.0	hackage	3	17fe070c38fc498cab49bcb9d6215b7747d53bedf96502e9bcce9cad73b9c797	47c044ade185e59433ec301fd3d85c7a1b9709cc752daf8b6388c9190aa618aa	aihc-base,aihc-prim,array,bytestring,containers,deepseq,ghc-bignum,half,primitive,text
+cborg	0.2.10.0	hackage	3	17fe070c38fc498cab49bcb9d6215b7747d53bedf96502e9bcce9cad73b9c797	47c044ade185e59433ec301fd3d85c7a1b9709cc752daf8b6388c9190aa618aa	aihc-base,aihc-bignum,aihc-prim,array,bytestring,containers,deepseq,half,primitive,text
 integer-conversion	0.1.1	hackage	2	c18164a048073310f6353ebc64c9037b52a4b8299963ce05e027bcf60e22155a	123d1b088404f0976500c68d8105978aa2e32908ce5508e32aebd237f0447c9f	aihc-base,bytestring,primitive,text
-random	1.3.1	hackage	0	d840ac83f265b0cfa2a678f8ec78627eb50cf9be2f067c52c8a4239c29b71a35	0b4f649c3e78713b2ccad1535251ee34b148237fb2229d7058c2b1d9ccc324b8	aihc-base,bytestring,deepseq,mtl,splitmix,transformers
+random	1.3.1	hackage	1	d840ac83f265b0cfa2a678f8ec78627eb50cf9be2f067c52c8a4239c29b71a35	f64d1dbe08731d1b34fa604d6581f82d3b950b96be407b94fb542b166200ab28	aihc-base,bytestring,deepseq,mtl,splitmix,transformers
 QuickCheck	2.18.0.0	hackage	0	fd8462ad3b1c3bb90465ec581356cf5214673c1015d73f28f2e7a3df179bbc55	8da924b1009c9f1352ff367ab03345e36795958c7bb6c156aa460e3100753dfd	aihc-base,aihc-template-haskell,containers,deepseq,random,splitmix,transformers
 scientific	0.3.10.0	hackage	0	1d096837ba690ca3712f243472bc9fbb17574f8f29f4caf391a83739401c9016	fb34c9282066e7f0450258762634bebe1527209eee71932e1ede7f698578bb9f	aihc-base,aihc-template-haskell,binary,bytestring,containers,deepseq,hashable,integer-logarithms,primitive,text
 megaparsec	9.8.3	hackage	0	9436ab45f7ff186a13320641af023bcfa2b84cc4ccefac5e50a7a8ee366bcf8b	0b854c49b56e0fcaa9d374d337e23a5c188a65bf47dc9c238ff39e36375a50dd	aihc-base,array,bytestring,case-insensitive,containers,deepseq,mtl,parser-combinators,scientific,text,transformers
@@ -108,7 +108,7 @@ process	1.6.30.0	hackage	0	accf821b45b016c284ee2634ef8243ce4c6a6db1a8610092af32d
 optparse-applicative	0.18.1.0	hackage	1	63811ab4fd26e829b8868364325a88be3acc79819f5bb5005b2dd3b961ecc491	f30973861ac7e7ebff05ff8c7c3d1e4d283a1f3850e1cc14106b0693ec1b6d82	aihc-base,prettyprinter,prettyprinter-ansi-terminal,process,text,transformers,transformers-compat
 tar	0.6.4.0	hackage	4	7949a50004a80993000512079bc03ebcad4872414fc181f45b3883d743c0f3aa	1a5ff2b64cd1bac53ea68d057631818cab6edf7108dc86e7be8ad020b2bf2580	aihc-base,array,bytestring,containers,deepseq,directory,directory-ospath-streaming,file-io,filepath,os-string,time,transformers
 unix-time	0.6.0	hackage	0	ac5018fafe765f6e2d3a49bb46db27a8e4cda9922e1bddc3261703a175cd555f	3ece5cd8364973782822220fd45fc92bc4ce78dfc20b5e76cf5f402ff14d03e5	aihc-base,binary,bytestring
-unordered-containers	0.2.21	hackage	2	3b2ad1522b546e61960153257d1e5d239eeec5e83da847d5cb4d896a5bb7f9c0	c5de1fb3377ed3c5f4cd851a771d1acc5c37d2f6bef0a499295c0e8857da5605	aihc-base,aihc-template-haskell,deepseq,hashable
+unordered-containers	0.2.21.1	hackage	0	e8ac23020ac14c7f87e8f6f104fe3969c22d4c18e41f5f6270c850b9c03a279a	56ff0565dfa28c7ea51db427d1aa5bf7d171f5a596ae8d357b93891a9b1cdc0c	aihc-base,aihc-template-haskell,deepseq,hashable
 async	2.2.6	hackage	0	148571bc188003101241da6c49131d07324e63a88ed283a84def2e9694599619	45d5587d8a348a7e2b3f04de963fe633db49b49cde10ca1e6f834bef3baecee9	aihc-base,hashable,stm,unordered-containers
 semigroupoids	6.0.2	hackage	1	e48258e49542245ef6c58d7f419a83d1d1ab91b013d92c3b5c8c7c048daaa12e	52c5a346fdf74380618f67ff784989ef9078498dbbdff09e4d8e2fed20202e2c	aihc-base,aihc-template-haskell,base-orphans,bifunctors,comonad,containers,contravariant,hashable,tagged,transformers,transformers-compat,unordered-containers
 uuid-types	1.0.6.1	hackage	0	9f00f278b9711104b6acc1404d9f0d45c1183b4987cf9c07403bebc05c0c3024	95e5bc79e3503c9bd7e68f0c7639400744c824074a0a2e0e4c7438a21c8c4d4f	aihc-base,aihc-template-haskell,binary,bytestring,deepseq,hashable,random,text
@@ -128,9 +128,9 @@ aeson	2.2.5.1	hackage	0	ea82d650c0bbd8877dbf13a03b9baae3be7ed4a65f4e8cfe5b4eacb4
 zlib	0.7.1.1	hackage	1	bf95ab01ed924be800addea195fba5ca97ec69f378368f6ff466bdc29666c1c1	56d8bb3f9656059ff24b705d59cc65f6f37e3ea92b6b5f5bb202bd607738bb6f	aihc-base,bytestring
 streaming-commons	0.2.3.1	hackage	0	33d16c0c6080795800d9f0e490203ea3e50bd5034e5d077a0ddc04d33ea4dc6e	ed7999fea9e912b1211ea93d7e20a7998bf4753166370c94048885650f303bf0	aihc-base,array,async,bytestring,directory,network,process,random,stm,text,transformers,unix,zlib
 http-client	0.7.19	hackage	0	a02c1be082e8f48c959ac7150a48a405f8d4383e0942639481e84b220f29ad61	1f0950bab7fe751370ce4ec736c7836dd8a68a757a083ee7f690a9c976d7205e	aihc-base,aihc-prim,array,async,base64-bytestring,blaze-builder,bytestring,case-insensitive,containers,cookie,deepseq,exceptions,filepath,http-types,iproute,mime-types,network,network-uri,random,stm,streaming-commons,text,time,transformers
-tls	2.6.4	hackage	0	30b148853f12c15a7710ff8d5214602b506eba9ac9bf4873a5bcd647b8b279f4	5d33623417b5cfbfe810bc2939e12bcd84320baae013624062b14bd71383c24b	aihc-base,base16-bytestring,bytestring,cereal,crypton,crypton-asn1-encoding,crypton-asn1-types,crypton-x509,crypton-x509-store,crypton-x509-validation,data-default,ech-config,hpke,mtl,network,ram,random,serialise,stm,transformers,unix-time,zlib
+tls	2.6.5	hackage	0	ce330c92b8ff2915fa312d4edb69eff35d4ecaba1d2985b3fb4016eb38407d95	d5dd8019548db659c39b4053651d834be05c427e11e202d8a3b364af50b92a3d	aihc-base,base16-bytestring,bytestring,cereal,crypton,crypton-asn1-encoding,crypton-asn1-types,crypton-x509,crypton-x509-store,crypton-x509-validation,data-default,ech-config,hpke,mtl,network,ram,random,serialise,stm,transformers,unix-time,zlib
 crypton-connection	0.4.6	hackage	4	d686b7855817ea8c4bc8def79b78bc24aef725973e82a8afd109d528c9c54034	5e47c9ff31a365ca56e3c7eea23087ad4574b9b5e2fbfd6ba500ed72e5fa8341	aihc-base,bytestring,containers,crypton-socks,crypton-x509-store,crypton-x509-system,data-default,network,tls
 http-client-tls	0.4.0	hackage	0	611cf14cf046657bb1788a4dac09710b4b104c037d42b189148c02e6dd84ae3c	39fc60a864134946c773953fb96a836cd769b3af6fa03a4bfc547168a15e541d	aihc-base,base16,bytestring,case-insensitive,containers,cryptohash-md5,crypton-connection,data-default,exceptions,http-client,http-types,network,network-uri,text,tls,transformers
 aihc-http	0.1.0.0	local	vendor/aihc/tooling/aihc-http			aihc-base,bytestring,http-client,http-client-tls,http-types
 aihc-hackage-fetch	0.1.0.0	local	vendor/aihc/tooling/aihc-hackage-fetch			aeson,aihc-base,aihc-hackage,aihc-http,bytestring,containers,directory,filepath,tar,time,zlib
-aihc	0.3.1	local	vendor/aihc/bin/aihc			aihc-base,aihc-cabal-syntax,aihc-cpp,aihc-hackage,aihc-hackage-fetch,aihc-package-plan,aihc-parser,aihc-resolve,aihc-tc,array,async,binary,bytestring,containers,cryptohash-sha256,deepseq,directory,filepath,megaparsec,monoidmap,optparse-applicative,prettyprinter,primitive,process,stm,terminal-size,text,transformers,unix,vector
+aihc	0.3.3	local	vendor/aihc/bin/aihc			aihc-base,aihc-cabal-syntax,aihc-cpp,aihc-hackage,aihc-hackage-fetch,aihc-package-plan,aihc-parser,aihc-resolve,aihc-tc,array,async,binary,bytestring,containers,cryptohash-sha256,deepseq,directory,filepath,megaparsec,monoidmap,optparse-applicative,prettyprinter,primitive,process,stm,terminal-size,text,transformers,unix,vector

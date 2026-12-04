@@ -614,7 +614,7 @@ static void generalize_function(Binding *binding, int count,
         add_type_parameters(*binding->definition, count, variables);
 }
 
-static void give_parameter_types(Expr *expr, Type *type, int is_local);
+static void give_parameter_types(Expr *expr, Type *type);
 
 static void infer_binding(Inference *inference, Binding *binding)
 {
@@ -652,7 +652,7 @@ static void infer_binding(Inference *inference, Binding *binding)
             }
             inference->variable_count = outer_count + own;
         }
-        give_parameter_types(*binding->definition, binding->scheme->type, 1);
+        give_parameter_types(*binding->definition, binding->scheme->type);
         unify(infer(inference, *binding->definition), binding->scheme->type,
               token);
         inference->variables = outer_variables;
@@ -816,6 +816,9 @@ static void infer_alternative(Inference *inference, Alternative *alternative,
               alternative->body->token);
     }
     for (guard = alternative->guards; guard != NULL; guard = guard->next) {
+        /* A match on Refl in a guard shows its types to be the same for
+           that guard's body only, not for the guards after it. */
+        givens = outer_givens;
         for (qualifier = guard->qualifiers; qualifier != NULL;
              qualifier = qualifier->next) {
             Type *type;
@@ -855,7 +858,7 @@ static void expect_type(Expr *expr, Type *type)
    others it means that a type variable of the signature is known as such
    from the start, which a match on Refl relies on (see the given types
    above). */
-static void give_parameter_types(Expr *expr, Type *type, int is_local)
+static void give_parameter_types(Expr *expr, Type *type)
 {
     Type *parameter;
     Type *result;
@@ -866,15 +869,13 @@ static void give_parameter_types(Expr *expr, Type *type, int is_local)
         expr = expr->body;
         type = result;
     }
-    /* If what a local function gives is a case, the signature also says
-       what type the case has, which is noted in the case for when it is
-       inferred. Otherwise its first alternative would decide: after a
-       match on Refl that is a type where a type variable was shown to be
-       another type (see the given types above), which the alternatives
-       after it do not have. */
-    if (is_local) {
-        expect_type(expr, type);
-    }
+    /* If what a function gives is a case, the signature also says what
+       type the case has, which is noted in the case for when it is
+       inferred. Otherwise its first alternative or guard would decide:
+       after a match on Refl that is a type where a type variable was shown
+       to be another type (see the given types above), which the
+       alternatives and guards after it do not have. */
+    expect_type(expr, type);
 }
 
 /* The type written in an expression: `e :: type` or `f @type`. It may
@@ -1078,7 +1079,7 @@ Expr *infer_global(Global *global, Expr *expr)
         }
     }
     if (scheme != NULL) {
-        give_parameter_types(expr, scheme->type, 0);
+        give_parameter_types(expr, scheme->type);
     }
     type = infer(&inference, expr);
     if (scheme != NULL) {

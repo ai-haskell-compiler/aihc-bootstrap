@@ -1,4 +1,4 @@
-module Data.Data (module Data.Data, Typeable, cast) where
+module Data.Data (module Data.Data, Typeable, cast, eqT) where
 
 -- Looking at the fields of a value without knowing its type: the three
 -- functions that AIHC's generic traversals are made of.
@@ -19,7 +19,7 @@ import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as T
-import Data.Typeable (Typeable, cast)
+import Data.Typeable (Typeable, cast, eqT)
 import Data.Word
 
 class Data a where

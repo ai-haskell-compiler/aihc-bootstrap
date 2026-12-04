@@ -1,0 +1,11 @@
+box 42
+(False,'x')
+42
+something else
+[(1,"1"),(2,"2")]
+[]
+([(1,1),(2,4)],[(4,16),(5,25)],True)
+error: boom
+odd: 3
+fine
+rethrown: user error (io)

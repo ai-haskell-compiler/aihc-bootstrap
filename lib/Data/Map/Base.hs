@@ -328,6 +328,19 @@ mapKeys f m = fromList (P.map (\(k, a) -> (f k, a)) (toAscList m))
 mapKeysWith :: Ord k2 => (a -> a -> a) -> (k1 -> k2) -> Map k1 a -> Map k2 a
 mapKeysWith combine f m = fromListWith combine (P.map (\(k, a) -> (f k, a)) (toAscList m))
 
+-- The entries with keys below the key, and those with keys above it.
+split :: Ord k => k -> Map k a -> (Map k a, Map k a)
+split key m =
+  ( fromDistinctAscList (P.filter (\(k, _) -> k < key) entries)
+  , fromDistinctAscList (P.filter (\(k, _) -> k > key) entries) )
+  where
+    entries = toAscList m
+
+-- The entries whose keys keep p, which must hold of the keys up to some
+-- key and of none after it.
+takeWhileAntitone :: (k -> Bool) -> Map k a -> Map k a
+takeWhileAntitone keep m = fromDistinctAscList (P.takeWhile (\(k, _) -> keep k) (toAscList m))
+
 filter :: (a -> Bool) -> Map k a -> Map k a
 filter keep = filterWithKey (\_ a -> keep a)
 
