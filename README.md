@@ -111,6 +111,40 @@ libraries are, since that compiler does not carry them.
 The compiler that this gives can then build AIHC at `-O 2` with AIHC's own
 `scripts/self-compile-stage.sh`, as AIHC's releases are built.
 
+### Release executables
+
+The executables of a release of this repository are built with the C
+toolchain of AIHC's own release, from the nixpkgs that `vendor/aihc`
+pins (`nix/release-toolchain.nix`). On a Mac, both are built there: the
+macOS one natively, the Linux one with a cross compiler.
+
+```sh
+. "$(scripts/release-toolchain.sh apple-arm64)"   # or linux-amd64
+```
+
+builds the toolchain of a target and sets up its environment:
+
+- **apple-arm64:** Nix's clang with a static zlib.
+- **linux-amd64:** a static musl clang with compiler-rt and LLVM's
+  libunwind, and a static zlib.
+- **Both:** lz4, llvm-ar and the wasm toolchain of Template Haskell.
+
+hsc2hs is the one other tool. Build it with the compiler of
+`--full`, from `build/full/tools/hsc2hs-0.68.10` with the `.cabal` file of
+its Hackage revision 5, and name it with `AIHC_HSC2HS` and its
+`hsc2hs_datadir`. Then, in a copy of `vendor/aihc` (the script must
+not run in the submodule itself):
+
+```sh
+AIHC=path/to/aihc scripts/self-compile-stage.sh --target apple-arm64 -O 2 \
+  --embed-core-libs --work-dir W --cache-dir C --output aihc-apple-arm64
+```
+
+`AIHC` is the compiler of `--full` for the first macOS build. The
+executable of that build builds macOS once more, and the output must be
+the same byte for byte. It also builds Linux (`--target linux-amd64`, in
+the environment of `linux-amd64`).
+
 ## Type classes without dictionaries
 
 Types are passed at run time. The type pass (`src/infer.c`) does not look for
@@ -161,6 +195,8 @@ are therefore never looked at.
 | `bootstrap/plan-full.tsv` | The same for AIHC with all its features |
 | `scripts/bootstrap.py` | Builds AIHC with it |
 | `scripts/plan-tsv.py` | Makes a plan from the output of `aihc plan` |
+| `nix/release-toolchain.nix` | The C toolchain of the release executables |
+| `scripts/release-toolchain.sh` | Builds it for a target and prints the file to source |
 | `tests/` | `NAME.hs` with the expected output in `NAME.stdout` |
 
 ## Tests
