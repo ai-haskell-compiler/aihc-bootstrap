@@ -8,7 +8,8 @@ bootstrapped from a C compiler.
 
 - As simple as possible. Readability always wins over performance.
 - Support only the Haskell that AIHC and its dependencies need.
-- Strict C99 (`-std=c99 -pedantic -Wall -Wextra -Werror`).
+- Strict C99 (`-std=c99 -pedantic -Wall -Wextra -Werror`), clean under both GCC
+  and Clang.
 - No readable error messages, no defence against bad input.
 
 ## How it grows

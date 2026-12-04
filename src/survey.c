@@ -85,10 +85,11 @@ void run_survey(const char *file)
     Instance *instance;
     Global *global;
     Chunk *chunk;
-    int modules = 0;
-    int definitions = 0;
-    int prepared = 0;
-    int skipped = 0;
+    /* volatile: they change between a setjmp and its longjmp. */
+    volatile int modules = 0;
+    volatile int definitions = 0;
+    volatile int prepared = 0;
+    volatile int skipped = 0;
     int i;
 
     set_failure_handler(on_failure);
