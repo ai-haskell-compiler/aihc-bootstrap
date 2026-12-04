@@ -2,7 +2,7 @@
 """Shows how far a run of scripts/bootstrap.py has come, and how long it
 has left.
 
-usage: bootstrap-tui.py [--out DIR] [--once] [--interval SECONDS]
+usage: bootstrap-tui.py [--out DIR] [--once] [--interval SECONDS] [--full]
 
 It only reads what the build writes to DIR (build/bootstrap), so it can be
 started, quit and started again while the build runs:
@@ -25,7 +25,8 @@ The events are one JSON object a line, as AIHC_PROGRESS_EVENTS asks for:
 compiled. Other events ("prepare", "compile", "link", "done", ...) name the
 step the item is at.
 
---once prints the state once, as text, instead of drawing it until q."""
+--once prints the state once, as text, instead of drawing it until q.
+--full follows a run of bootstrap.py --full."""
 import curses
 import json
 import os
@@ -49,7 +50,8 @@ def read_plan():
     """The packages that the build runs, each with the packages it waits
     for, as scripts/bootstrap.py runs them."""
     needs = {}
-    for line in open(here + '/bootstrap/plan.tsv'):
+    plan = 'plan-full.tsv' if '--full' in sys.argv else 'plan.tsv'
+    for line in open(here + '/bootstrap/' + plan):
         row = line.rstrip('\n').split('\t')
         name = 'aihc-stage1' if row[0] == 'aihc' else row[0]
         if name in WITH_THE_FIRST:
