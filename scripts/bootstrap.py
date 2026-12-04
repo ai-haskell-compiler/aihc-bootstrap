@@ -18,7 +18,7 @@ tests and aihc-tc's fuzz flag, saved as boot.project:
       --constraint 'text ==2.1.4'
 
 text is held at the version of the earlier plans, which the lock file of
-AIHC 0.3.1 has for macOS too; Hackage has a newer one since.
+AIHC 0.3.3 has for macOS too; Hackage has a newer one since.
 
 The interpreted AIHC does not talk to Hackage. So the sources are fetched
 here, checked against the plan, and put in one directory, the workspace,

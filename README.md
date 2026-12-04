@@ -53,8 +53,8 @@ lists what is unsupported, most frequent first. Its first lines are the
 measure of progress:
 
 ```text
-modules loaded:        395
-definitions prepared:  14838 of 14841
+modules loaded:        396
+definitions prepared:  15171 of 15174
 ```
 
 The order of the library work is in [docs/PLAN.md](docs/PLAN.md).
