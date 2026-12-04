@@ -744,9 +744,12 @@ static Type *infer_local(Inference *inference, Expr *expr)
         return type;
     }
     type = prune(binding->type);
-    if (binding->scheme == NULL && type->kind == TY_FORALL) {
+    if (binding->scheme == NULL && type->kind == TY_FORALL
+        && !expr->is_passed_on) {
         /* A parameter that is a function of types: this use gives it
-           types. */
+           types. Where the clauses of a function with guards hand it to
+           their patterns (combine_clauses in parse.c), it is passed on as
+           it is, and a variable of the patterns stays such a function. */
         Scheme scheme;
 
         scheme.variable_count = type->variable_count;

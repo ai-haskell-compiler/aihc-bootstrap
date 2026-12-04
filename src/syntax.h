@@ -247,6 +247,9 @@ struct Expr {
                                   it is written in has OverloadedStrings,
                                   and it has any string type */
     const char *string;        /* E_STRING */
+    int is_passed_on;          /* E_LOCAL: a parameter that is passed on as
+                                  it is, to the patterns of its clauses: a
+                                  function of types stays one */
     int binding_count;         /* E_LET */
     Binding **bindings;        /* E_LET */
     Expr **values;             /* E_LET: the definition of each binding */

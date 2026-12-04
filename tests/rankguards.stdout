@@ -1,0 +1,5 @@
+Just (Node "a" 2 [Node "b" 3 []])
+Just (Just 2,[Node "c" 4 []])
+Just "leaf"
+([3,2,1],"cba")
+([1,2],"ab")
