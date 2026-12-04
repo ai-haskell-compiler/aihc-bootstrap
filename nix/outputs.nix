@@ -84,10 +84,17 @@
     LANG = "C.UTF-8";
     LC_ALL = "C.UTF-8";
   };
-  exports = lib.concatStrings (lib.mapAttrsToList (name: value: ''
-      export ${name}=${lib.escapeShellArg value}
-    '')
-    environment);
+  # A host may name its own clang or SDK for AIHC, which AIHC would then
+  # run in place of the clang of the flake.
+  hostOverrides = ["AIHC_APPLE_CLANG" "AIHC_APPLE_SDK"];
+  exports =
+    ''
+      unset ${lib.concatStringsSep " " hostOverrides}
+    ''
+    + lib.concatStrings (lib.mapAttrsToList (name: value: ''
+        export ${name}=${lib.escapeShellArg value}
+      '')
+      environment);
 
   # An app runs a script of the checkout it is started in, which holds
   # build/, with the interpreter of this flake.
@@ -169,6 +176,7 @@ in {
     default = pkgs.mkShellNoCC ({
         packages = tools ++ [interpreter pkgs.git];
         AIHC_INTERPRETER = lib.getExe interpreter;
+        shellHook = "unset ${lib.concatStringsSep " " hostOverrides}";
       }
       // environment);
     # The GHC that the interpreter is compared with: it writes the expected

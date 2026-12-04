@@ -23,11 +23,18 @@
   wasiSysroot,
 }: let
   common = ''
+    # A host may name its own clang or SDK for AIHC: those would take the
+    # place of the toolchain here.
+    unset AIHC_APPLE_CLANG AIHC_APPLE_SDK
     export AIHC_WASM_CLANG=${pkgs.llvmPackages.clang-unwrapped}/bin/clang
     export AIHC_WASM_SYSROOT=${wasiSysroot}
     export AIHC_LLVM_AR=${pkgs.llvm}/bin/llvm-ar
     export PATH=${pkgs.lld}/bin:${pkgs.wasm-tools}/bin:${pkgs.wasm-component-ld}/bin:${pkgs.lz4.out}/bin:$PATH
     export LANG=C.UTF-8 LC_ALL=C.UTF-8
+    # The certificates with which AIHC fetches from Hackage, as AIHC's own
+    # release has them. nix develop leaves SSL_CERT_FILE empty, and an AIHC
+    # built at -O2 then trusts no certificate at all.
+    export SSL_CERT_FILE=''${SSL_CERT_FILE:-${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt}
   '';
 
   # zlib for macOS 11, as AIHC links it: the executable then loads no
