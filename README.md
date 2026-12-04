@@ -142,22 +142,32 @@ macOS one natively, the Linux one with a cross compiler.
 
 ```sh
 nix build .#release-env-apple-arm64 -o build/toolchain/apple-arm64.sh   # or linux-amd64
-nix develop
-. build/toolchain/apple-arm64.sh
 ```
 
-builds the toolchain of a target and sets up its environment:
+builds the toolchain of a target, and a shell file that sets up its
+environment when it is sourced:
 
 - **apple-arm64:** Nix's clang with a static zlib.
 - **linux-amd64:** a static musl clang with compiler-rt and LLVM's
   libunwind, and a static zlib.
-- **Both:** lz4, llvm-ar and the wasm toolchain of Template Haskell.
+- **Both:** lz4, llvm-ar and the wasm toolchain of Template Haskell, and
+  Nix's CA certificates for Hackage.
+- **linux-amd64** also has Node.js: a build for another system runs its
+  splices in AIHC's WebAssembly engine.
 
-hsc2hs is the one other tool. Build it with the compiler of
-`--full`, from `build/full/tools/hsc2hs-0.68.10` with the `.cabal` file of
-its Hackage revision 5, and name it with `AIHC_HSC2HS` and its
-`hsc2hs_datadir`. Then, in a copy of `vendor/aihc` (the script must
-not run in the submodule itself):
+hsc2hs and happy are the other tools, and no GHC builds them: the
+compiler of `--full` does. hsc2hs comes from `build/full/tools/hsc2hs-0.68.10`
+with the `.cabal` file of its Hackage revision 5, and happy 2.1.7 from
+Hackage. Name them with `AIHC_HSC2HS` and `AIHC_HAPPY`, by scripts that set
+their data directories (`hsc2hs_datadir`, and `happy_lib_datadir` for the
+templates of happy-lib).
+
+Run the builds in an environment that has nothing of the host, such as
+`env -i HOME="$HOME" PATH="<the Nix paths of nix develop's PATH>"`. The
+dev shell's compiler and linker flags (`NIX_CFLAGS_COMPILE`,
+`NIX_LDFLAGS`) would otherwise reach the release's clang. Then, with the
+shell file of the target sourced, in a copy of `vendor/aihc` (the script
+must not run in the submodule itself):
 
 ```sh
 AIHC=path/to/aihc scripts/self-compile-stage.sh --target apple-arm64 -O 2 \
