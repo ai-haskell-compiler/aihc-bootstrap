@@ -23,6 +23,9 @@
   wasiSysroot,
 }: let
   common = ''
+    # A host may name its own clang or SDK for AIHC: those would take the
+    # place of the toolchain here.
+    unset AIHC_APPLE_CLANG AIHC_APPLE_SDK
     export AIHC_WASM_CLANG=${pkgs.llvmPackages.clang-unwrapped}/bin/clang
     export AIHC_WASM_SYSROOT=${wasiSysroot}
     export AIHC_LLVM_AR=${pkgs.llvm}/bin/llvm-ar
