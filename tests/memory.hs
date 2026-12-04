@@ -4,7 +4,7 @@ import Data.List (foldl')
 
 -- Makes far more values than it keeps. It only runs in the memory it has if
 -- what is no longer needed is freed, and it only prints the right answers
--- if what is still needed is not. `make test-gc` runs it, with every other
+-- if what is still needed is not. `nix flake check` (tests-gc) runs it, with every other
 -- test, with a collection after every 100 kB.
 
 -- A list that is kept while everything below is made and thrown away.

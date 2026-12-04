@@ -247,7 +247,7 @@ def command(name):
         arguments = ['install', here + '/' + where, '--immutable'] + CONSTRAINTS
     if FULL:
         arguments += native_splices(name)
-    return ['/usr/bin/time', '-p'] + runner + arguments + [
+    return ['time', '-p'] + runner + arguments + [
         '--workspace', workspace, '--store', store,
         '--build-root', out + '/target-' + name, '-O', level]
 

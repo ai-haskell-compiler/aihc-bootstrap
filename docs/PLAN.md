@@ -298,7 +298,7 @@ Three things have to be the same for the files to be:
   too.
 
 ```sh
-AIHC_COMPILER_IDENTITY=x sh scripts/run-aihc.sh build /path/Main.hs --build-root /tmp/a/target --store /tmp/a/store
+AIHC_COMPILER_IDENTITY=x nix run .#run-aihc -- build /path/Main.hs --build-root /tmp/a/target --store /tmp/a/store
 cd build/aihc-work
 AIHC_COMPILER_IDENTITY=x aihc_datadir=../../vendor/aihc/bin/aihc aihc build /path/Main.hs --build-root /tmp/b/target --store /tmp/b/store
 ```
@@ -387,7 +387,7 @@ fills in what it has just made without a barrier. A major collection
 looks at everything, when the old cells have grown `AIHC_GC_GROWTH` times
 (2) since the last one.
 
-`make test-gc` runs the tests with a collection after every 100 kB, every
+`nix flake check` (tests-gc) runs the tests with a collection after every 100 kB, every
 fourth one major, and freed cells filled with a pattern, so that a cell
 used after it was freed goes wrong at once.
 `AIHC_GC_REPORT=1` prints a line for every collection, and the lines of

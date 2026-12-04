@@ -16,13 +16,12 @@
 # compiled with. hsc2hs is not here: AIHC_HSC2HS names one that the
 # bootstrap built (see the README).
 #
-# aihc is a flake reference to AIHC, such as
-# git+file:///path/to/vendor/aihc?rev=COMMIT (scripts/release-toolchain.sh).
-{aihc}: let
-  flake = builtins.getFlake aihc;
-  pkgs = flake.inputs.nixpkgs.legacyPackages.${builtins.currentSystem};
-
-  wasiSysroot = import "${flake.outPath}/scripts/nix/wasi-sysroot.nix" pkgs;
+# pkgs is the nixpkgs that AIHC pins (nix/pkgs.nix), and wasiSysroot AIHC's
+# sysroot for WASI from it (nix/outputs.nix).
+{
+  pkgs,
+  wasiSysroot,
+}: let
   common = ''
     export AIHC_WASM_CLANG=${pkgs.llvmPackages.clang-unwrapped}/bin/clang
     export AIHC_WASM_SYSROOT=${wasiSysroot}

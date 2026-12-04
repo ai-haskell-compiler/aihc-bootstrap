@@ -1,8 +1,9 @@
 -- Writes src/unicode_table.h: what GHC's Data.Char says about every
 -- character, as runs. Run it with the GHC whose answers the interpreter
--- should give:
+-- should give, that of the ghc shell of the flake:
 --
---   runghc --ghc-arg=-package-env --ghc-arg=- scripts/gen-unicode.hs > src/unicode_table.h
+--   nix develop .#ghc -c \
+--     runghc --ghc-arg=-package-env --ghc-arg=- scripts/gen-unicode.hs > src/unicode_table.h
 module Main where
 
 import Data.Char

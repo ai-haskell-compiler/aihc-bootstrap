@@ -12,12 +12,28 @@ bootstrapped from a C compiler.
   and Clang.
 - No readable error messages, no defence against bad input.
 
+## Nix
+
+Nix is the only program that needs to be installed. Everything goes through
+the flake, whose tools come from the nixpkgs that AIHC pins
+(`vendor/aihc/flake.lock`), and none from the host:
+
+```sh
+git submodule update --init --recursive   # without git: nix run nixpkgs#git -- submodule update --init --recursive
+nix flake check            # build the interpreter and run the tests
+nix run . -- -i lib foo.hs # run a program in the interpreter
+nix develop                # a shell with the tools, for work by hand
+```
+
+The submodules come first, since the pin is in one of them. The apps
+(`nix run .#NAME`) work on the checkout they are started in, where they
+keep `build/`. A new file is seen by the flake once git tracks it
+(`git add`).
+
 ## How it grows
 
 ```sh
-git submodule update --init
-make
-sh scripts/run-aihc.sh build /path/to/foo.hs
+nix run .#run-aihc -- build /path/to/foo.hs
 ```
 
 AIHC itself is in `vendor/`, as submodules pinned to one commit each.
@@ -31,7 +47,7 @@ module GHC.Clock not found
 
 Implement that, add a small test for it, and run again.
 
-`make survey` gives the whole picture instead of the first failure. It
+`nix run .#survey` gives the whole picture instead of the first failure. It
 prepares every definition AIHC could reach, without running anything, and
 lists what is unsupported, most frequent first. Its first lines are the
 measure of progress:
@@ -51,8 +67,7 @@ at, so unused features in dependencies do not have to be implemented.
 ## Bootstrapping AIHC
 
 ```sh
-git submodule update --init
-make bootstrap
+nix run .#bootstrap
 ```
 
 This builds AIHC with AIHC in the interpreter and leaves the compiler in
@@ -71,7 +86,7 @@ This builds AIHC with AIHC in the interpreter and leaves the compiler in
   many run at once; one can need 5 GB.
 - A run that is started again goes on after the packages that are done.
   The logs are in `build/bootstrap/logs`.
-- `python3 scripts/bootstrap-tui.py` shows how far a run has come and how
+- `nix run .#bootstrap-tui` shows how far a run has come and how
   long it has left, from the files the run writes and the times of an
   earlier run in `bootstrap/timings.tsv`. It can be started and quit at
   any time; `--once` prints the state once instead.
@@ -90,7 +105,7 @@ build the one that has them:
 
 ```sh
 AIHC_CORE_LIBS_ROOT=$PWD/vendor/aihc \
-  python3 scripts/bootstrap.py --full -O 1 --runner build/bootstrap/aihc --out build/full
+  nix run .#bootstrap -- --full -O 1 --runner build/bootstrap/aihc --out build/full
 ```
 
 `AIHC_CORE_LIBS_ROOT` tells the runner where the sources of AIHC's core
@@ -98,14 +113,14 @@ libraries are, since that compiler does not carry them.
 
 - `--full` builds the plan of `bootstrap/plan-full.tsv`: AIHC's own plan
   for its executable with no feature turned off, 136 packages.
-  `scripts/plan-tsv.py` makes such a plan from the output of `aihc plan`.
+  `nix run .#plan-tsv` makes such a plan from the output of `aihc plan`.
 - `-O LEVEL` sets the optimisation level of every package.
 - Template Haskell splices run as native code
   (`--unsafe-disable-th-sandbox`), not in AIHC's WebAssembly sandbox. A
   compiler without Hackage support cannot build the sandbox's image. A
   splice then has all the access of the user who runs the build; its
   source is the one that the plan's hashes name.
-- `python3 scripts/bootstrap-tui.py --full --out build/full` follows such
+- `nix run .#bootstrap-tui -- --full --out build/full` follows such
   a run.
 
 The compiler that this gives can then build AIHC at `-O 2` with AIHC's own
@@ -119,7 +134,9 @@ pins (`nix/release-toolchain.nix`). On a Mac, both are built there: the
 macOS one natively, the Linux one with a cross compiler.
 
 ```sh
-. "$(scripts/release-toolchain.sh apple-arm64)"   # or linux-amd64
+nix build .#release-env-apple-arm64 -o build/toolchain/apple-arm64.sh   # or linux-amd64
+nix develop
+. build/toolchain/apple-arm64.sh
 ```
 
 builds the toolchain of a target and sets up its environment:
@@ -195,24 +212,26 @@ are therefore never looked at.
 | `bootstrap/plan-full.tsv` | The same for AIHC with all its features |
 | `scripts/bootstrap.py` | Builds AIHC with it |
 | `scripts/plan-tsv.py` | Makes a plan from the output of `aihc plan` |
+| `flake.nix`, `nix/outputs.nix` | The interpreter, its tests, the apps and the shells |
+| `nix/pkgs.nix` | The nixpkgs that AIHC pins |
 | `nix/release-toolchain.nix` | The C toolchain of the release executables |
-| `scripts/release-toolchain.sh` | Builds it for a target and prints the file to source |
 | `tests/` | `NAME.hs` with the expected output in `NAME.stdout` |
 
 ## Tests
 
 ```sh
-make test
-make test-gc
+nix flake check
 ```
 
-`make test-gc` runs the same tests with a garbage collection after every
-100 kB that is allocated.
+builds the interpreter with clang and with GCC and runs the tests with
+each, once more with a garbage collection after every 100 kB that is
+allocated (`tests-gc`), and runs the linters (`lint`).
 
 Write the expected output with GHC, so that the interpreter is always compared
-against a real compiler:
+against a real compiler. The `ghc` shell has the pinned one:
 
 ```sh
+nix develop .#ghc
 runghc --ghc-arg=-package-env --ghc-arg=- tests/NAME.hs > tests/NAME.stdout
 ```
 
