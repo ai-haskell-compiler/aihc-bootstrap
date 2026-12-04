@@ -15,14 +15,32 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        cc: [gcc, clang]
+        include:
+          # Every tool comes from the Nix shells of default.nix, with no
+          # program of the runner.
+          - cc: gcc
+            shell: gcc
+          - cc: clang
+            shell: shell
+    env:
+      SHELL_ATTR: ${{ matrix.shell }}
     steps:
+      # The nixpkgs pin is in vendor/aihc.
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          submodules: true
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@c5a866b6ab867e88becbed4467b93592bce69f8a # v21
+        with:
+          # AIHC's public read-only cache.
+          extra-conf: |
+            extra-substituters = https://nix-cache.aihc.app
+            extra-trusted-public-keys = nix-cache:2eICaC37vEBexPk98J0dRt5FzSX7f6hx0vRl9tPaUuM=
       - name: Compiler version
-        run: ${{ matrix.cc }} --version
+        run: nix-shell default.nix -A "$SHELL_ATTR" --pure --run 'cc --version'
       - name: Build
-        run: make CC=${{ matrix.cc }}
+        run: nix-shell default.nix -A "$SHELL_ATTR" --pure --run make
       - name: Test
-        run: make test
+        run: nix-shell default.nix -A "$SHELL_ATTR" --pure --run 'make test'
       - name: Test with frequent collections
-        run: make test-gc
+        run: nix-shell default.nix -A "$SHELL_ATTR" --pure --run 'make test-gc'

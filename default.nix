@@ -36,6 +36,12 @@ in {
     LC_ALL = "C.UTF-8";
   };
 
+  # The interpreter with GCC instead of clang: CI builds and tests it with
+  # both, as strict C99 should build with any compiler.
+  gcc = (pkgs.mkShell.override {stdenv = pkgs.gccStdenv;}) {
+    packages = [pkgs.gnumake];
+  };
+
   # The GHC that the interpreter is compared with: it writes the expected
   # outputs of the tests and src/unicode_table.h (scripts/gen-unicode.hs).
   ghc = pkgs.mkShellNoCC {
