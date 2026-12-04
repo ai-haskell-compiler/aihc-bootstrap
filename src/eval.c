@@ -835,7 +835,7 @@ static Value *run(const Code *code, int base, Value *value)
     int index = 0;
     int tail = 0; /* the call is the last thing the function does */
     Frame *frame;
-    int need;
+    int need = -1; /* set on every path to known:, which gcc cannot see */
     int i;
 
     for (;;) {
