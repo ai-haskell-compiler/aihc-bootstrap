@@ -54,6 +54,8 @@
     pkgs.coreutils
     pkgs.diffutils
     pkgs.findutils
+    # The configure scripts of packages such as time run awk.
+    pkgs.gawk
     pkgs.gnugrep
     pkgs.gnused
     pkgs.gnutar
