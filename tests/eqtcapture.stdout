@@ -1,0 +1,4 @@
+DI (I {iForall = ["a"], iContext = [TVar "b'"], iHead = TApp (TVar "a'") (TVar "c'")})
+DD (D {dHead = Prefix "f" ["x"], dBody = TApp (TVar "x'") (TVar "y")})
+DD (D {dHead = Infix "l" "op" "r" ["z"], dBody = TApp (TVar "r'") (TVar "z'")})
+["p","q","p"]

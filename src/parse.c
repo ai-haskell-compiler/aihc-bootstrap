@@ -1544,6 +1544,7 @@ static Expr *combine_clauses(const Clause *clauses, int count)
     for (i = 0; i < arity; i++) {
         variables[i] = new_binding("");
         locals[i] = new_local(token, variables[i]);
+        locals[i]->is_passed_on = 1;
     }
     if (arity == 0) {
         expr->scrutinee = new_constructor(token, "()");

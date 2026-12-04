@@ -53,8 +53,8 @@ lists what is unsupported, most frequent first. Its first lines are the
 measure of progress:
 
 ```text
-modules loaded:        395
-definitions prepared:  14838 of 14841
+modules loaded:        396
+definitions prepared:  15171 of 15174
 ```
 
 The order of the library work is in [docs/PLAN.md](docs/PLAN.md).
@@ -91,12 +91,19 @@ This builds AIHC with AIHC in the interpreter and leaves the compiler in
   earlier run in `bootstrap/timings.tsv`. It can be started and quit at
   any time; `--once` prints the state once instead.
 
-All of it is about 4.5 hours of processor time. The longest chain of
-packages that need each other is 3.4 hours, of which AIHC's own library
-and executable are 1.2. The compiler that comes out is, byte for byte, the one
-that the released AIHC 0.3.1 builds from the same plan
-(`--runner path/to/aihc --out build/native`), and so is every file in the
-store on the way. Only the `.times` files of the build directories differ.
+All of it is about 5 hours of processor time. The longest chain of
+packages that need each other is 4.1 hours, of which AIHC's own library
+and executable are 1.3. The compiler that comes out is, byte for byte, the one
+that the released AIHC 0.3.3 builds from the same plan, and so is every file
+in the store on the way. Only the `.times` files of the build directories
+differ. The released compiler must read the core libraries of
+`vendor/aihc` for that, not the ones it carries, since their paths decide
+the order of some stamps:
+
+```sh
+AIHC_CORE_LIBS_ROOT=$PWD/vendor/aihc \
+  nix run .#bootstrap -- --runner path/to/aihc --out build/native
+```
 
 ### AIHC with all its features
 

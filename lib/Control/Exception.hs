@@ -58,6 +58,18 @@ catchJust select action handler = catch action (\e -> case select e of
   Just b -> handler b
   Nothing -> throwIO e)
 
+-- A handler of one type of exception, for catches.
+data Handler a = forall e. Exception e => Handler (e -> IO a)
+
+-- Runs the first handler whose type the exception has, or raises the
+-- exception again if none has it.
+catches :: IO a -> [Handler a] -> IO a
+catches action handlers = catch action (\exception -> foldr (try exception) (throwIO (exception :: SomeException)) handlers)
+  where
+    try exception (Handler handler) rest = case fromException exception of
+      Just e -> handler e
+      Nothing -> rest
+
 -- As GHC compiles it with optimisation: the condition is not checked.
 assert :: Bool -> a -> a
 assert _ a = a
