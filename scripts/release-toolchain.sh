@@ -18,9 +18,6 @@ apple-arm64 | linux-amd64) ;;
 esac
 
 here=$(cd "$(dirname "$0")/.." && pwd)
-# The nixpkgs of the commit of AIHC that the bootstrap builds.
-aihc="git+file://$here/vendor/aihc?rev=$(git -C "$here/vendor/aihc" rev-parse HEAD)"
 mkdir -p "$here/build/toolchain"
-nix build --impure --out-link "$here/build/toolchain/$target.sh" \
-	--expr "(import $here/nix/release-toolchain.nix { aihc = \"$aihc\"; }).$target" >&2
+nix-build "$here" -A "release-env.$target" -o "$here/build/toolchain/$target.sh" >&2
 echo "$here/build/toolchain/$target.sh"

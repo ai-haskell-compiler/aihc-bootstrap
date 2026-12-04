@@ -11,10 +11,24 @@ bootstrapped from a C compiler.
 - Strict C99 (`-std=c99 -pedantic -Wall -Wextra -Werror`).
 - No readable error messages, no defence against bad input.
 
+## Nix
+
+Nix is the only program that needs to be installed. Every other tool comes
+from the nixpkgs that AIHC pins (`vendor/aihc/flake.lock`), through
+`shell.nix`, and the commands below are run in that shell:
+
+```sh
+git submodule update --init   # without git: nix run nixpkgs#git -- submodule update --init
+nix-shell --pure
+```
+
+or one at a time, as `nix-shell --pure --run 'make test'`. `--pure` keeps
+the programs of the host out. The submodules come first, since the pin is
+in one of them.
+
 ## How it grows
 
 ```sh
-git submodule update --init
 make
 sh scripts/run-aihc.sh build /path/to/foo.hs
 ```
@@ -50,7 +64,6 @@ at, so unused features in dependencies do not have to be implemented.
 ## Bootstrapping AIHC
 
 ```sh
-git submodule update --init
 make bootstrap
 ```
 
@@ -118,7 +131,9 @@ pins (`nix/release-toolchain.nix`). On a Mac, both are built there: the
 macOS one natively, the Linux one with a cross compiler.
 
 ```sh
-. "$(scripts/release-toolchain.sh apple-arm64)"   # or linux-amd64
+scripts/release-toolchain.sh apple-arm64   # or linux-amd64; outside the shell, as it runs nix-build
+nix-shell --pure
+. build/toolchain/apple-arm64.sh
 ```
 
 builds the toolchain of a target and sets up its environment:
@@ -194,6 +209,8 @@ are therefore never looked at.
 | `bootstrap/plan-full.tsv` | The same for AIHC with all its features |
 | `scripts/bootstrap.py` | Builds AIHC with it |
 | `scripts/plan-tsv.py` | Makes a plan from the output of `aihc plan` |
+| `shell.nix`, `default.nix` | Every tool the repository runs, from Nix |
+| `nix/pkgs.nix` | The nixpkgs that AIHC pins |
 | `nix/release-toolchain.nix` | The C toolchain of the release executables |
 | `scripts/release-toolchain.sh` | Builds it for a target and prints the file to source |
 | `tests/` | `NAME.hs` with the expected output in `NAME.stdout` |
@@ -209,9 +226,10 @@ make test-gc
 100 kB that is allocated.
 
 Write the expected output with GHC, so that the interpreter is always compared
-against a real compiler:
+against a real compiler. The `ghc` shell of `default.nix` has the pinned one:
 
 ```sh
+nix-shell default.nix --pure -A ghc
 runghc --ghc-arg=-package-env --ghc-arg=- tests/NAME.hs > tests/NAME.stdout
 ```
 
