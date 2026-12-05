@@ -9,7 +9,7 @@
 #                 (selfCompileEnvironment of AIHC).
 #   linux-amd64   A static musl clang with compiler-rt, LLVM's libunwind and
 #                 libc++, and a static zlib (releaseMuslClang of AIHC), as a
-#                 cross compiler on any host.
+#                 cross compiler on any host, and Node.js for the splices.
 #
 # Both have the tools AIHC needs beside clang: lz4 and llvm-ar for embedded
 # core libraries, and the wasm toolchain that Template Haskell splices are
@@ -76,6 +76,9 @@ in {
   '';
   linux-amd64 = pkgs.writeText "aihc-release-env-linux-amd64.sh" ''
     export PATH=${linuxClang}/bin:$PATH
+    # A build for another system runs its Template Haskell splices in
+    # AIHC's WebAssembly engine, which runs in Node.js.
+    export AIHC_NODE=${pkgs.nodejs_24}/bin/node
     export CPATH=${musl.zlib.dev}/include
     export LIBRARY_PATH=${musl.zlib}/lib
     ${common}
