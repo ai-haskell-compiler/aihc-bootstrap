@@ -179,6 +179,16 @@ executable of that build builds macOS once more, and the output must be
 the same byte for byte. It also builds Linux (`--target linux-amd64`, in
 the environment of `linux-amd64`).
 
+```sh
+nix run .#package-release -- --out build/dist \
+  apple-arm64=path/to/aihc-apple-arm64 linux-amd64=path/to/aihc-linux-amd64
+```
+
+packs the executables with AIHC's `LICENSE`, in archives with the layout
+of AIHC's own, and writes `SHA256SUMS`. The archives depend only on the
+executables: no owner, time or order of the machine that packs them goes
+into them.
+
 ## Type classes without dictionaries
 
 Types are passed at run time. The type pass (`src/infer.c`) does not look for

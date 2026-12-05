@@ -125,6 +125,7 @@
     run-aihc = app "run-aihc" ''exec sh scripts/run-aihc.sh "$@"'';
     survey = app "survey" ''AIHC_BOOTSTRAP_FLAGS=--survey exec sh scripts/run-aihc.sh "$@"'';
     plan-tsv = app "plan-tsv" ''exec python3 scripts/plan-tsv.py "$@"'';
+    package-release = app "package-release" ''exec sh scripts/package-release.sh "$@"'';
   };
 
   releaseEnv = import ./release-toolchain.nix {inherit pkgs wasiSysroot;};
