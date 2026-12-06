@@ -67,16 +67,39 @@ at, so unused features in dependencies do not have to be implemented.
 ## Bootstrapping AIHC
 
 ```sh
-nix run .#bootstrap
+nix build --option sandbox true .#bootstrap-stage0   # AIHC at -O 0
+nix build --option sandbox true .#bootstrap-stage1   # AIHC at -O 1, all features
 ```
 
-This builds AIHC with AIHC in the interpreter and leaves the compiler in
-`build/bootstrap/aihc`. `scripts/bootstrap.py` does the work:
+These build AIHC with AIHC in the interpreter, in Nix's sandbox, and leave
+the compiler in `result/bin/aihc` with the plan, times and logs of the run
+beside it (`nix/bootstrap.nix`). Nix on macOS sandboxes nothing unless it
+is told to; on Linux it does by default.
 
-- The packages are those of `bootstrap/plan.tsv`: AIHC's own plan for its
-  executable with every optional feature off, 56 packages. The sources of
-  the 45 from Hackage are fetched and checked against the SHA-256 in the
-  plan.
+- `bootstrap-sources` is the one step with the network: a fixed-output
+  derivation that runs `scripts/fetch-sources.py`, which makes the plans
+  and fetches every source they name. Its hash is written down in
+  `nix/bootstrap.nix`. When Hackage gets a release that changes a plan,
+  Nix stops with the new hash, which goes there.
+- Each stage is an ordinary derivation built from those sources, the
+  interpreter and the tools of the flake, without the network and nothing
+  of the host.
+
+`nix run .#bootstrap` does the same work in the checkout, for work on the
+interpreter: it fetches the sources itself, keeps everything in
+`build/bootstrap`, and a run that is started again goes on after the
+packages that are done. `scripts/bootstrap.py` does the work:
+
+- The packages are those of the plan that `scripts/plan.py` makes: AIHC's
+  executable with every optional feature off, 56 packages. Nothing
+  compiled makes it, and none is committed. The script reads the `.cabal`
+  files of `vendor/aihc` and of Hackage (from AIHC's mirror,
+  hackage.aihc.app) and chooses as AIHC's own planner does: newest
+  version first, deprecated ones last, newest revision of each `.cabal`
+  file. Where AIHC's PubGrub solver would back out of a choice, the script
+  rules out the version it chose before and starts again. Any other
+  conflict stops it. The plan records the SHA-256 of each of the 45
+  Hackage packages' archive and `.cabal` file.
 - A `.hsc` file goes through hsc2hs from Hackage, run in the interpreter
   too (`scripts/hsc2hs.sh`), after the C preprocessor has read its
   sources. No other source preprocessor is needed or used, so no program
@@ -118,9 +141,8 @@ AIHC_CORE_LIBS_ROOT=$PWD/vendor/aihc \
 `AIHC_CORE_LIBS_ROOT` tells the runner where the sources of AIHC's core
 libraries are, since that compiler does not carry them.
 
-- `--full` builds the plan of `bootstrap/plan-full.tsv`: AIHC's own plan
-  for its executable with no feature turned off, 136 packages.
-  `nix run .#plan-tsv` makes such a plan from the output of `aihc plan`.
+- `--full` builds AIHC's executable with no feature turned off, 136
+  packages, from the plan that `scripts/plan.py --full` makes.
 - `-O LEVEL` sets the optimisation level of every package.
 - Template Haskell splices run as native code
   (`--unsafe-disable-th-sandbox`), not in AIHC's WebAssembly sandbox. A
@@ -184,10 +206,9 @@ nix run .#package-release -- --out build/dist \
   apple-arm64=path/to/aihc-apple-arm64 linux-amd64=path/to/aihc-linux-amd64
 ```
 
-packs the executables with AIHC's `LICENSE`, in archives with the layout
-of AIHC's own, and writes `SHA256SUMS`. The archives depend only on the
-executables: no owner, time or order of the machine that packs them goes
-into them.
+compresses each executable with gzip, as AIHC's own releases do
+(`aihc-VERSION-TARGET.gz`, not a tar archive), and writes `SHA256SUMS`.
+The files depend only on the executables: gzip stores no name or time.
 
 ## Type classes without dictionaries
 
@@ -234,11 +255,11 @@ are therefore never looked at.
 | `lib/` | The interpreter's own base library, in Haskell, and small replacements for third-party packages (`lib/Options/Applicative.hs`) |
 | `glue/` | What Cabal would generate for AIHC (`Paths_aihc`) |
 | `vendor/` | AIHC and its libraries `aihc-parser`, `aihc-cpp` and `aihc-cabal-syntax`: submodules, each pinned to a commit |
-| `bootstrap/plan.tsv` | The packages AIHC is made of, in the order they are built, with the hashes of their sources |
 | `scripts/run-aihc.sh` | Runs AIHC in the interpreter |
-| `bootstrap/plan-full.tsv` | The same for AIHC with all its features |
 | `scripts/bootstrap.py` | Builds AIHC with it |
-| `scripts/plan-tsv.py` | Makes a plan from the output of `aihc plan` |
+| `nix/bootstrap.nix` | The bootstrap in the sandbox: its sources and its stages |
+| `scripts/fetch-sources.py` | Makes the plans and fetches their sources |
+| `scripts/plan.py` | Makes the plan: the packages AIHC is made of, in the order they are built, with the hashes of their sources |
 | `flake.nix`, `nix/outputs.nix` | The interpreter, its tests, the apps and the shells |
 | `nix/pkgs.nix` | The nixpkgs that AIHC pins |
 | `nix/release-toolchain.nix` | The C toolchain of the release executables |

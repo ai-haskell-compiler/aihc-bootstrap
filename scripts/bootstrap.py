@@ -1,28 +1,23 @@
 #!/usr/bin/env python3
-"""Builds AIHC with AIHC in the interpreter: every package of
-bootstrap/plan.tsv, as many at once as their dependencies allow, and last
+"""Builds AIHC with AIHC in the interpreter: every package of the plan, as
+many at once as their dependencies allow, and last
 the aihc library with its executable.
 
-usage: bootstrap.py [--jobs N] [--out DIR] [--runner COMMAND] [-O LEVEL] [--full]
+usage: bootstrap.py [--jobs N] [--out DIR] [--sources DIR] [--runner COMMAND] [-O LEVEL] [--full]
 
 A line of the plan: name, version, kind, where, the SHA-256 of the
 package's archive, the SHA-256 of its .cabal file, and the packages it
 needs. The kind is core (one of AIHC's own core libraries), hackage (where
 is the revision of the .cabal file) or local (where is a directory of this
-repository). The plan is AIHC's own, with the hackage and pretty-ui flags
-off, made in vendor/aihc with its cabal.project less the lines that turn on
-tests and aihc-tc's fuzz flag, saved as boot.project:
+repository). The plan is that of scripts/plan.py, the choices of AIHC's
+own planner with the hackage and pretty-ui flags off.
 
-    aihc plan bin/aihc --executable aihc --project-file boot.project
-      --constraint 'aihc -hackage' --constraint 'aihc -pretty-ui'
-      --constraint 'text ==2.1.4'
-
-text is held at the version of the earlier plans, which the lock file of
-AIHC 0.3.3 has for macOS too; Hackage has a newer one since.
-
-The interpreted AIHC does not talk to Hackage. So the sources are fetched
-here, checked against the plan, and put in one directory, the workspace,
-which AIHC is told to take its packages from.
+Nothing here uses the network. The plans and their sources are those of
+the directory that --sources names, which scripts/fetch-sources.py makes
+(in the flake, a fixed-output derivation). Without --sources, the script
+makes it first, in DIR/sources, and a run that is started again uses the
+sources it started with. The packages of the plan are put in one
+directory, the workspace, which AIHC is told to take its packages from.
 
 A .hsc file goes through hsc2hs. That is hsc2hs from Hackage, run in the
 interpreter as well (scripts/hsc2hs.sh): its sources are first put through
@@ -38,10 +33,9 @@ progress of a run from these files. A run that is started again goes on after th
 packages that are done. The runner (sh scripts/run-aihc.sh) is the command
 that AIHC's arguments are given to.
 
--O sets the optimisation level of every package (0). --full builds the
-plan of bootstrap/plan-full.tsv instead, AIHC with its hackage and
-pretty-ui features: the same command with no flags turned off, made by
-scripts/plan-tsv.py. An AIHC that the interpreter built (-O 0) can then
+-O sets the optimisation level of every package (0). --full builds AIHC
+with its hackage and pretty-ui features instead: the plan of the same
+command with no flags turned off. An AIHC that the interpreter built (-O 0) can then
 build, as the runner, an AIHC with all its features.
 
 With --full, Template Haskell splices run as native code
@@ -50,7 +44,6 @@ WebAssembly sandbox, which
 an AIHC without Hackage support cannot build. A splice then has all the
 access of the user who runs this script; the sources are those that the
 plan's hashes name."""
-import hashlib
 import json
 import re
 import os
@@ -58,11 +51,8 @@ import shlex
 import shutil
 import subprocess
 import sys
-import tarfile
 import time
-import urllib.request
 
-HACKAGE = 'https://hackage.haskell.org/package/'
 FULL = '--full' in sys.argv
 # The flags of the plan. zlib is told, as AIHC's cabal.project tells it,
 # not to look for its C library with pkg-config.
@@ -77,8 +67,8 @@ NOT_BUILT = ('test', 'tests', 'testsuite', 'test-suite', 'bench', 'benchmark', '
 SPLICE_EXTENSIONS = re.compile(rb'\b(TemplateHaskell|QuasiQuotes)\b')
 # The name AIHC gives the host in a build root.
 HOST = 'arm64-macos-apple' if sys.platform == 'darwin' else 'amd64-linux-gnu'
-# hsc2hs from Hackage: the release, and the SHA-256 of its archive.
-HSC2HS = ('hsc2hs-0.68.10', '6f4e34d788fe2ca7091ee0a10307ee8a7c060a1ba890f2bffad16a7d4d5cef76')
+# hsc2hs from Hackage, as scripts/fetch-sources.py fetches it.
+HSC2HS = 'hsc2hs-0.68.10'
 # What the C preprocessor is told about the platform when it reads hsc2hs.
 # Its conditions only ask for a recent base and process, and for Windows.
 HSC2HS_CPP = ['-E', '-P', '-w', '-undef', '-traditional', '-x', 'c',
@@ -103,63 +93,51 @@ workspace = out + '/workspace'
 store = out + '/store'
 
 level = option('-O', '0')
-plan = here + ('/bootstrap/plan-full.tsv' if FULL else '/bootstrap/plan.tsv')
+sources = option('--sources', None)
+if sources is None:
+    sources = out + '/sources'
+    if not os.path.exists(sources + '/done'):
+        shutil.rmtree(sources, ignore_errors=True)
+        subprocess.run([sys.executable, here + '/scripts/fetch-sources.py', sources], check=True)
+        open(sources + '/done', 'w').close()
+sources = os.path.abspath(sources)
+plan = sources + ('/plan-full.tsv' if FULL else '/plan.tsv')
 rows = [line.rstrip('\n').split('\t') for line in open(plan)]
 info = {row[0]: row for row in rows}
 needs = {row[0]: [d for d in row[6].split(',') if d] for row in rows}
 
 
-def fetch(url, sha256):
-    request = urllib.request.Request(url, headers={'User-Agent': 'aihc-bootstrap'})
-    data = urllib.request.urlopen(request).read()
-    if hashlib.sha256(data).hexdigest() != sha256:
-        sys.exit('%s is not what the plan says it is' % url)
-    return data
+def copy_tree(source, target):
+    """A writable copy: the sources may be read-only, in the Nix store."""
+    shutil.copytree(source, target + '.part', symlinks=True, copy_function=shutil.copyfile)
+    os.chmod(target + '.part', 0o755)
+    for root, folders, files in os.walk(target + '.part'):
+        for entry in folders + files:
+            path = os.path.join(root, entry)
+            if not os.path.islink(path):
+                os.chmod(path, os.stat(path).st_mode | 0o200)
+    os.rename(target + '.part', target)
 
 
 def prepare_workspace():
     os.makedirs(workspace, exist_ok=True)
-    os.makedirs(out + '/downloads', exist_ok=True)
-    for name, version, kind, where, archive_hash, cabal_hash, _ in rows:
+    shutil.copyfile(plan, out + '/plan.tsv')
+    for name, version, kind, where, _, _, _ in rows:
         directory = workspace + '/' + name
         if kind == 'local' and not os.path.islink(directory):
             os.symlink(here + '/' + where, directory)
-        if kind != 'hackage' or os.path.isdir(directory):
-            continue
-        release = name + '-' + version
-        print('fetching ' + release, flush=True)
-        archive = out + '/downloads/' + release + '.tar.gz'
-        with open(archive, 'wb') as file:
-            file.write(fetch(HACKAGE + release + '/' + release + '.tar.gz', archive_hash))
-        cabal = fetch(HACKAGE + release + '/revision/' + where + '.cabal', cabal_hash)
-        unpacked = out + '/downloads/' + release
-        shutil.rmtree(unpacked, ignore_errors=True)
-        with tarfile.open(archive) as tar:
-            for member in tar.getmembers():
-                if not (member.name + '/').startswith(release + '/') or '..' in member.name.split('/'):
-                    sys.exit('%s has a file outside %s' % (archive, release))
-            tar.extractall(out + '/downloads')
-        with open(unpacked + '/' + name + '.cabal', 'wb') as file:
-            file.write(cabal)
-        os.rename(unpacked, directory)
+        if kind == 'hackage' and not os.path.isdir(directory):
+            copy_tree(sources + '/packages/' + name + '-' + version, directory)
 
 
 def prepare_hsc2hs():
-    release, sha256 = HSC2HS
+    release = HSC2HS
     directory = out + '/tools/' + release
     if os.path.isdir(directory + '/pp'):
         return directory
-    print('fetching ' + release, flush=True)
-    data = fetch(HACKAGE + release + '/' + release + '.tar.gz', sha256)
     shutil.rmtree(out + '/tools', ignore_errors=True)
     os.makedirs(out + '/tools')
-    with open(out + '/tools/' + release + '.tar.gz', 'wb') as file:
-        file.write(data)
-    with tarfile.open(out + '/tools/' + release + '.tar.gz') as tar:
-        for member in tar.getmembers():
-            if not (member.name + '/').startswith(release + '/') or '..' in member.name.split('/'):
-                sys.exit('%s has a file outside %s' % (release, release))
-        tar.extractall(out + '/tools')
+    copy_tree(sources + '/tools/' + release, directory)
     for root, _, files in os.walk(directory + '/src'):
         for file in files:
             if file.endswith('.hs'):

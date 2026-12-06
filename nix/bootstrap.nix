@@ -1,0 +1,87 @@
+# The bootstrap as derivations: the sources, fetched once in a fixed-output
+# derivation, and each stage built from them in the sandbox, without the
+# network.
+#
+#   sources  scripts/fetch-sources.py: the plans and every source they name
+#   stage0   the interpreter builds AIHC at -O 0, without Hackage support
+#   stage1   stage 0 builds AIHC at -O 1 with all its features
+#
+# On macOS, Nix does not sandbox builds unless it is told to:
+# nix build --option sandbox true .#bootstrap-stage1
+{
+  pkgs,
+  interpreter,
+  tools,
+  exports,
+  # How many packages are built at once; one can need 5 GB.
+  jobs ? 8,
+}: let
+  inherit (pkgs) lib;
+
+  # The repository's files that a bootstrap reads.
+  repository = lib.fileset.toSource {
+    root = ../.;
+    fileset = lib.fileset.unions [../scripts ../lib ../glue ../vendor];
+  };
+
+  # The hash of the sources. AIHC's mirror of Hackage answers for Hackage
+  # as it is now, so a new release there changes the plans: Nix then
+  # reports the new hash, which goes here.
+  sourcesHash = "sha256-NzedpA8Cn2eZ9a2oIJS3vdMYX9je3iZsVeZOCN8dj4M=";
+
+  # A fixed-output derivation is fetched again only when its name or hash
+  # changes. Its name carries the hash of the files that make the plans,
+  # so that a change to them is not met with sources fetched before.
+  inputs = builtins.unsafeDiscardStringContext (builtins.baseNameOf repository);
+
+  sources =
+    pkgs.runCommand "aihc-bootstrap-sources-${builtins.substring 0 12 inputs}" {
+      nativeBuildInputs = [pkgs.python3];
+      outputHashMode = "recursive";
+      outputHashAlgo = "sha256";
+      outputHash = sourcesHash;
+    } ''
+      # In a fixed-output derivation, Nix names no CA certificates in
+      # NIX_SSL_CERT_FILE, which the OpenSSL of nixpkgs reads first.
+      export NIX_SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt
+      export SSL_CERT_FILE=$NIX_SSL_CERT_FILE
+      cd ${repository}
+      python3 scripts/fetch-sources.py $out
+    '';
+
+  # A stage: scripts/bootstrap.py in a writable copy of the repository. The
+  # output has the compiler in bin/aihc, and the plan, the times and the
+  # logs of the run.
+  stage = name: flags: setup:
+    pkgs.runCommand "aihc-bootstrap-${name}" {nativeBuildInputs = tools;} ''
+      ${exports}
+      export HOME=$TMPDIR
+      export AIHC_INTERPRETER=${lib.getExe interpreter}
+      cp -r ${repository} src
+      chmod -R u+w src
+      cd src
+      patchShebangs scripts >/dev/null
+      ${setup}
+      if ! python3 scripts/bootstrap.py --sources ${sources} --out $TMPDIR/out \
+          --jobs ${toString jobs} ${flags}; then
+        for log in $(awk -F '\t' '$2 == "failed" {print $1}' $TMPDIR/out/results.tsv); do
+          echo "== $log"
+          tail -n 40 "$TMPDIR/out/logs/$log.log"
+        done
+        exit 1
+      fi
+      mkdir -p $out/bin
+      cp $TMPDIR/out/aihc $out/bin/aihc
+      cp $TMPDIR/out/plan.tsv $TMPDIR/out/results.tsv $out/
+      cp -r $TMPDIR/out/logs $out/logs
+    '';
+
+  stage0 = stage "stage0" "" "";
+  # The runner reads the core libraries of vendor/aihc, since it does not
+  # carry them.
+  stage1 =
+    stage "stage1" "--full -O 1 --runner ${stage0}/bin/aihc"
+    ''export AIHC_CORE_LIBS_ROOT=$PWD/vendor/aihc'';
+in {
+  inherit sources stage0 stage1;
+}

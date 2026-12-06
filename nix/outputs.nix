@@ -124,11 +124,12 @@
     bootstrap-tui = app "bootstrap-tui" ''exec python3 scripts/bootstrap-tui.py "$@"'';
     run-aihc = app "run-aihc" ''exec sh scripts/run-aihc.sh "$@"'';
     survey = app "survey" ''AIHC_BOOTSTRAP_FLAGS=--survey exec sh scripts/run-aihc.sh "$@"'';
-    plan-tsv = app "plan-tsv" ''exec python3 scripts/plan-tsv.py "$@"'';
     package-release = app "package-release" ''exec sh scripts/package-release.sh "$@"'';
   };
 
   releaseEnv = import ./release-toolchain.nix {inherit pkgs wasiSysroot;};
+
+  bootstrap = import ./bootstrap.nix {inherit pkgs interpreter tools exports;};
 
   # The linters of the repository's own files.
   lint =
@@ -155,6 +156,10 @@ in {
   packages = {
     default = interpreter;
     inherit interpreter;
+    # The bootstrap in the sandbox (nix/bootstrap.nix).
+    bootstrap-sources = bootstrap.sources;
+    bootstrap-stage0 = bootstrap.stage0;
+    bootstrap-stage1 = bootstrap.stage1;
     # The C toolchains of the release executables (nix/release-toolchain.nix).
     release-env-apple-arm64 = releaseEnv.apple-arm64;
     release-env-linux-amd64 = releaseEnv.linux-amd64;

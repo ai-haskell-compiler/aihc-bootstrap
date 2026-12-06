@@ -1,13 +1,11 @@
 #!/bin/sh
-# Packs release executables into archives with the layout of AIHC's own:
-# aihc-VERSION-TARGET/aihc and LICENSE, in aihc-VERSION-TARGET.tar.gz, with
-# their checksums in SHA256SUMS.
+# Compresses release executables as AIHC's own releases do: each one is
+# aihc-VERSION-TARGET.gz, the executable compressed with gzip and not a tar
+# archive, with their checksums in SHA256SUMS.
 #
 #   scripts/package-release.sh --out DIR TARGET=EXECUTABLE...
 #
-# The archives depend only on the executables: every entry has the owner
-# 0:0, the time 1970-01-01, and a mode of 755 or 644, the entries are in
-# order of name, and gzip stores no name or time.
+# The files depend only on the executables: gzip stores no name or time.
 set -eu
 
 out=
@@ -27,25 +25,16 @@ fi
 
 version=$(sed -n 's/^version: *//p' vendor/aihc/bin/aihc/aihc.cabal)
 mkdir -p "$out"
-staging=$(mktemp -d "$out/staging.XXXXXX")
-trap 'rm -rf "$staging"' EXIT
 
-archives=
+files=
 for pair in "$@"; do
   target=${pair%%=*}
   executable=${pair#*=}
-  name=aihc-$version-$target
-  mkdir "$staging/$name"
-  cp "$executable" "$staging/$name/aihc"
-  cp vendor/aihc/LICENSE "$staging/$name/LICENSE"
-  chmod 755 "$staging/$name" "$staging/$name/aihc"
-  chmod 644 "$staging/$name/LICENSE"
-  tar --create --directory "$staging" --format=ustar --sort=name \
-    --owner=0 --group=0 --numeric-owner --mtime=@0 "$name" |
-    gzip -9 -n >"$out/$name.tar.gz"
-  archives="$archives $name.tar.gz"
+  name=aihc-$version-$target.gz
+  gzip -9 -n -c "$executable" >"$out/$name"
+  files="$files $name"
 done
 
 # shellcheck disable=SC2086 # the names have no spaces
-(cd "$out" && sha256sum $archives | sort -k 2 >SHA256SUMS)
+(cd "$out" && sha256sum $files | sort -k 2 >SHA256SUMS)
 cat "$out/SHA256SUMS"
