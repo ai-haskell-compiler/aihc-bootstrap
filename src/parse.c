@@ -615,6 +615,10 @@ static Pattern *parse_pattern(Parser *parser)
             pattern->arguments[pattern->argument_count++] =
                 parse_pattern_atom(parser);
         }
+        /* I# boxes an Int#, and an Int# is an Int here: I# p is p. */
+        if (strcmp(pattern->name, "I#") == 0 && pattern->argument_count == 1) {
+            pattern = pattern->arguments[0];
+        }
     } else {
         pattern = parse_pattern_atom(parser);
     }
@@ -983,6 +987,15 @@ static Expr *parse_atom(Parser *parser)
     if (next_is_kind(parser, T_VARID)) {
         expr = new_name(token, token->text);
         expr->qualifier = token->qualifier;
+        parser->position++;
+    } else if (next_is(parser, T_CONID, "I#")) {
+        /* I# boxes an Int#, and an Int# is an Int here: I# is \x -> x. */
+        Expr *variable = new_expr(E_LOCAL, token);
+
+        expr = new_expr(E_LAMBDA, token);
+        expr->local = new_binding("");
+        variable->local = expr->local;
+        expr->body = variable;
         parser->position++;
     } else if (next_is_kind(parser, T_CONID)) {
         expr = new_constructor(token, token->text);

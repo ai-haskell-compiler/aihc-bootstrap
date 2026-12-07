@@ -1,6 +1,70 @@
 {-# LANGUAGE MagicHash #-}
 
-module GHC.Exts where
+module GHC.Exts (module GHC.Exts, Int) where
+
+-- GHC's unboxed types and primitive operations, as far as AIHC uses them.
+-- Nothing is unboxed in the interpreter: an Int# is an Int, I# is nothing
+-- (src/parse.c), and an unboxed tuple is a tuple (src/lexer.c).
+--
+-- State# s is the world token of IO (lib/Prelude.hs). An operation in ST
+-- forces the token it gets before it has its effect, and the token it
+-- gives back is forced before the next one starts (lib/Control/Monad/ST.hs),
+-- so the effects happen in order.
+--
+-- A byte array holds Ints only: an array of n bytes is an array of n / 8
+-- Ints, read and written by the index of the Int.
+
+import Interpreter.Array (MutableArray)
+import qualified Interpreter.Array as A
+
+type Int# = Int
+
+type State# s = World
+
+type MutableByteArray# s = MutableArray Int
+
+type ByteArray# = MutableArray Int
+
+type Array# e = MutableArray e
+
+-- Runs an IO action as a step that gets and gives a token.
+runIO# :: IO a -> State# s -> (State# s, a)
+runIO# (IO action) state = seq state (case action state of
+  IOResult a -> (state, a))
+
+infixl 7 *#
+
+infixl 6 +#, -#
+
+(*#) :: Int# -> Int# -> Int#
+(*#) = (*)
+
+(+#) :: Int# -> Int# -> Int#
+(+#) = (+)
+
+(-#) :: Int# -> Int# -> Int#
+(-#) = (-)
+
+newByteArray# :: Int# -> State# s -> (State# s, MutableByteArray# s)
+newByteArray# bytes = runIO# (A.new ((bytes + 7) `quot` 8) 0)
+
+readIntArray# :: MutableByteArray# s -> Int# -> State# s -> (State# s, Int#)
+readIntArray# array index = runIO# (A.read array index)
+
+writeIntArray# :: MutableByteArray# s -> Int# -> Int# -> State# s -> State# s
+writeIntArray# array index element state = case runIO# (A.write array index element) state of
+  (state', _) -> state'
+
+unsafeFreezeByteArray# :: MutableByteArray# s -> State# s -> (State# s, ByteArray#)
+unsafeFreezeByteArray# array state = seq state (state, array)
+
+indexIntArray# :: ByteArray# -> Int# -> Int#
+indexIntArray# = A.index
+
+-- Upstream gives the element in an unboxed tuple of one, which is the
+-- element here.
+indexArray# :: Array# e -> Int# -> e
+indexArray# = A.index
 
 -- Two names AIHC uses to ask whether two values are the same object in
 -- memory, as a shortcut before comparing them. Saying no is always a

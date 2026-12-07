@@ -46,12 +46,11 @@ def option(name, default):
     return default
 
 
-def read_plan():
+def read_plan(out):
     """The packages that the build runs, each with the packages it waits
-    for, as scripts/bootstrap.py runs them."""
+    for, as scripts/bootstrap.py runs them, from the plan of the run."""
     needs = {}
-    plan = 'plan-full.tsv' if '--full' in sys.argv else 'plan.tsv'
-    for line in open(here + '/bootstrap/' + plan):
+    for line in open(out + '/plan.tsv'):
         row = line.rstrip('\n').split('\t')
         name = 'aihc-stage1' if row[0] == 'aihc' else row[0]
         if name in WITH_THE_FIRST:
@@ -274,7 +273,7 @@ def draw(screen, out, needs, timings, interval):
 
 def main():
     out = os.path.abspath(option('--out', here + '/build/bootstrap'))
-    needs, timings = read_plan(), read_timings()
+    needs, timings = read_plan(out), read_timings()
     if '--once' in sys.argv or not sys.stdout.isatty():
         print('\n'.join(snapshot(out, needs, timings, time.time())))
     else:

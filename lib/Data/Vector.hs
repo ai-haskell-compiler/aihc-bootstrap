@@ -2,7 +2,7 @@ module Data.Vector where
 
 -- A vector that is not changed: a part of an array.
 
-import Control.Monad.ST (ST (..))
+import Control.Monad.ST (ST, unsafeIOToST)
 import Data.Vector.Mutable (MVector (..))
 import Interpreter.Array (MutableArray)
 import qualified Interpreter.Array as A
@@ -42,10 +42,10 @@ unsafeIndex = (!)
 
 -- A copy of the mutable vector that is not changed any more.
 freeze :: MVector s a -> ST s (Vector a)
-freeze (MVector start count elements) = ST (fmap (Vector 0 count) (A.clone elements start count))
+freeze (MVector start count elements) = unsafeIOToST (fmap (Vector 0 count) (A.clone elements start count))
 
 thaw :: Vector a -> ST s (MVector s a)
-thaw (Vector start count elements) = ST (fmap (MVector 0 count) (A.clone elements start count))
+thaw (Vector start count elements) = unsafeIOToST (fmap (MVector 0 count) (A.clone elements start count))
 
 -- The same elements, on the promise that they are not changed any more.
 unsafeFreeze :: MVector s a -> ST s (Vector a)
