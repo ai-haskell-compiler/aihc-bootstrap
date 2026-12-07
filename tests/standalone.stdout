@@ -1,0 +1,14 @@
+([Red,Green,Blue],True,True,Green)
+(Node (Node Leaf 1 Leaf) 2 (Node Leaf 3 Leaf),False,6,3)
+(Pair 'a' Red,True)
+(Node (Node Leaf 2 Leaf) 3 (Node Leaf 4 Leaf),3,0)
+((),5,True)
+(Just (Point {px = 1, py = -2}),Just (Point {px = 3, py = 4}))
+(Nothing,Just (Just (Point {px = 5, py = 6})))
+forked
+(91,fromList [(1,0),(2,1),(3,5),(4,14),(5,30),(6,55)])
+(21,fromList [(1,1),(2,3),(3,6),(4,10),(5,15),(6,21)])
+(fromList [(1,1),(2,4)],fromList [(5,25),(6,36)])
+(fromList "abo",fromList "prst",(fromList "abo",fromList "rst"),(fromList "ab",fromList "oprst"))
+fromList [(3,"c")]
+(fromList [(1,"a"),(3,"c"),(4,"D")],fromList [(1,"a!"),(3,"c")])

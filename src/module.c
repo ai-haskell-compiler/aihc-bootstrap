@@ -1545,6 +1545,47 @@ static int add_pattern_synonym(Module *module, int start, int end)
     return 1;
 }
 
+/* deriving [stock | newtype | anyclass] instance Context => C (T a)
+
+   An instance without definitions, whose methods are made by derive.c as
+   those of a deriving clause on the type are. */
+static int add_standalone_deriving(Module *module, int start, int end)
+{
+    const Token *tokens = module->tokens;
+    int strategy = DERIVE_DEFAULT;
+    int i = start + 1;
+    Instance *instance;
+
+    if (i < end && token_is(&tokens[i], T_VARID, "stock")) {
+        strategy = DERIVE_STOCK;
+        i++;
+    } else if (i < end && token_is(&tokens[i], T_VARID, "anyclass")) {
+        strategy = DERIVE_ANYCLASS;
+        i++;
+    } else if (i < end && token_is(&tokens[i], T_RESERVED, "newtype")) {
+        strategy = DERIVE_NEWTYPE;
+        i++;
+    }
+    if (i >= end || !token_is(&tokens[i], T_RESERVED, "instance")) {
+        return 0;
+    }
+    i = skip_context(tokens, i + 1, end);
+    if (i >= end || tokens[i].kind != T_CONID) {
+        return 0;
+    }
+    instance = xmalloc(sizeof(Instance));
+    memset(instance, 0, sizeof(Instance));
+    instance->module = module;
+    instance->class_token = i;
+    instance->head_start = i + 1;
+    instance->head_end = end;
+    instance->derived_strategy = strategy;
+    instance->is_standalone = 1;
+    instance->next = all_instances;
+    all_instances = instance;
+    return 1;
+}
+
 /* Records one top-level declaration without parsing its body. A declaration
    we cannot handle is only remembered: it is not an error until a name it
    defines is needed (see note_unsupported). */
@@ -1568,6 +1609,8 @@ static void add_declaration(Module *module, int start, int end)
         supported = add_class_declaration(module, start, end);
     } else if (token_is(first, T_RESERVED, "instance")) {
         supported = add_instance_declaration(module, start, end);
+    } else if (token_is(first, T_RESERVED, "deriving")) {
+        supported = add_standalone_deriving(module, start, end);
     } else if (token_is(first, T_VARID, "pattern") && end - start > 2
                && (first[1].kind == T_CONID
                    || ((first[1].kind == T_VARID

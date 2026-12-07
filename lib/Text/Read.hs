@@ -225,7 +225,8 @@ reset (ReadPrec reader) = ReadPrec (\_ string -> reader 0 string)
 -- context does not matter any more.
 parens :: ReadPrec a -> ReadPrec a
 parens (ReadPrec reader) = ReadPrec (\precedence string ->
-  reader precedence string ++ optionalParens (reader 0) string)
+  reader precedence string
+    ++ [(a, rest') | rest <- expect "(" string, (a, rest'') <- optionalParens (reader 0) rest, rest' <- expect ")" rest''])
 
 -- Only what AIHC's instances look for: names, and single characters of
 -- punctuation or runs of symbol characters.
@@ -237,9 +238,15 @@ lexP = ReadPrec (\_ string -> case skipSpaces string of
   c : rest
     | isIdentStart c -> let (name, rest') = span isIdentPart rest in [(Ident (c : name), rest')]
     | c `elem` "()[]{},;`" -> [(Punc [c], rest)]
-    | c `elem` symbols -> let (more, rest') = span (`elem` symbols) rest in [(Symbol (c : more), rest')]
+    | c `elem` symbols -> let (more, rest') = span (`elem` symbols) rest in [(operator (c : more), rest')]
   _ -> [])
   where
     isIdentStart c = c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
     isIdentPart c = isIdentStart c || isDigit c || c == '\''
     symbols = "!#$%&*+./<=>?@\\^|-~:"
+    -- The operators that Haskell reserves are punctuation, as in base.
+    operator name = if name `elem` ["..", "::", "=", "\\", "|", "<-", "->", "@", "~", "=>"] then Punc name else Symbol name
+
+-- The reader that reads nothing.
+pfail :: ReadPrec a
+pfail = ReadPrec (\_ _ -> [])

@@ -137,6 +137,9 @@ struct Instance {
        the type the clause is on, and its methods are made by derive.c. */
     TypeCon *derived_type; /* that type, else NULL */
     int derived_strategy;  /* DERIVE_... */
+    /* deriving instance C (T a): an instance without definitions too, with
+       its head written out. derived_type is set on first use. */
+    int is_standalone;
 };
 
 /* deriving [stock | newtype | anyclass] (C) [via T] */

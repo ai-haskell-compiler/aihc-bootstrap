@@ -341,6 +341,25 @@ split key m =
 takeWhileAntitone :: (k -> Bool) -> Map k a -> Map k a
 takeWhileAntitone keep m = fromDistinctAscList (P.takeWhile (\(k, _) -> keep k) (toAscList m))
 
+-- The entries after those that takeWhileAntitone keeps.
+dropWhileAntitone :: (k -> Bool) -> Map k a -> Map k a
+dropWhileAntitone leave m = fromDistinctAscList (P.dropWhile (\(k, _) -> leave k) (toAscList m))
+
+-- The map with the function applied to each value, in the order of the
+-- keys, with a state that goes from one value to the next.
+mapAccum :: (s -> a -> (s, b)) -> s -> Map k a -> (s, Map k b)
+mapAccum f = mapAccumWithKey (\state _ a -> f state a)
+
+mapAccumWithKey :: (s -> k -> a -> (s, b)) -> s -> Map k a -> (s, Map k b)
+mapAccumWithKey f start m = (end, fromDistinctAscList entries)
+  where
+    (end, entries) = go start (toAscList m)
+    go state [] = (state, [])
+    go state ((k, a) : rest) =
+      let (next, b) = f state k a
+          (final, others) = go next rest
+       in (final, (k, b) : others)
+
 filter :: (a -> Bool) -> Map k a -> Map k a
 filter keep = filterWithKey (\_ a -> keep a)
 
@@ -368,6 +387,16 @@ mapEither :: (a -> Either b c) -> Map k a -> (Map k b, Map k c)
 mapEither f m = (mapMaybe (\a -> either Just (\_ -> Nothing) (f a)) m, mapMaybe (\a -> either (\_ -> Nothing) Just (f a)) m)
 
 -- ---- Combining maps ----
+
+-- The entries of both maps: the function decides for a key that both
+-- have, and the other two for the entries that only the first map or only
+-- the second one has. Those two may only take entries away or change
+-- values.
+mergeWithKey :: Ord k => (k -> a -> b -> Maybe c) -> (Map k a -> Map k c) -> (Map k b -> Map k c) -> Map k a -> Map k b -> Map k c
+mergeWithKey f onlyLeft onlyRight left right =
+  union (union both (onlyLeft (difference left right))) (onlyRight (difference right left))
+  where
+    both = mapMaybeWithKey (\k a -> lookup k right >>= f k a) left
 
 -- Of a key that both maps have, the first map's value is kept.
 union :: Ord k => Map k a -> Map k a -> Map k a
