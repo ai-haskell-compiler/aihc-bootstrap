@@ -122,17 +122,10 @@ Value *make_unshared_int(long number)
 
 Value *make_int(long number)
 {
-    Value *value;
-
     if (number < SHARED_INT_LOW || number >= SHARED_INT_HIGH) {
         return make_unshared_int(number);
     }
-    value = &shared_ints[number - SHARED_INT_LOW];
-    if (value->kind != V_INT || value->a.number != number) {
-        value->kind = V_INT;
-        value->a.number = number;
-    }
-    return value;
+    return &shared_ints[number - SHARED_INT_LOW];
 }
 
 /* A number for code to refer to: not in the collector's memory. */
@@ -169,10 +162,7 @@ Value *make_char(long code)
     Value *value;
 
     if (code >= 0 && code < SHARED_CHARS) {
-        value = &shared_chars[code];
-        value->kind = V_CHAR;
-        value->a.number = code;
-        return value;
+        return &shared_chars[code];
     }
     value = new_value(V_CHAR);
     value->a.number = code;
@@ -193,14 +183,7 @@ Value *make_con(int tag, int field_count)
     Value *value;
 
     if (field_count == 0 && tag >= 0 && tag < SHARED_TAGS) {
-        value = &shared_nullary[tag];
-        if (value->kind != V_CON) {
-            value->kind = V_CON;
-            value->tag = tag;
-            value->is_deep = 1;
-            value->b.fields = no_fields;
-        }
-        return value;
+        return &shared_nullary[tag];
     }
     value = gc_alloc_value(field_count);
 
@@ -209,6 +192,27 @@ Value *make_con(int tag, int field_count)
     value->a.field_count = field_count;
     value->b.fields = field_count > 0 ? (Value **)(value + 1) : no_fields;
     return value;
+}
+
+/* Fills in the shared values, before anything is run. */
+void start_values(void)
+{
+    long i;
+
+    for (i = SHARED_INT_LOW; i < SHARED_INT_HIGH; i++) {
+        shared_ints[i - SHARED_INT_LOW].kind = V_INT;
+        shared_ints[i - SHARED_INT_LOW].a.number = i;
+    }
+    for (i = 0; i < SHARED_CHARS; i++) {
+        shared_chars[i].kind = V_CHAR;
+        shared_chars[i].a.number = i;
+    }
+    for (i = 0; i < SHARED_TAGS; i++) {
+        shared_nullary[i].kind = V_CON;
+        shared_nullary[i].tag = (int)i;
+        shared_nullary[i].is_deep = 1;
+        shared_nullary[i].b.fields = no_fields;
+    }
 }
 
 /* A closure or thunk of the function, with room for what it captures. */
@@ -372,6 +376,53 @@ static Type *close_type(Type *type, const Code *code, int base)
     return type;
 }
 
+#define CLOSED_KEPT 4 /* how many types a site remembers */
+
+/* close_type, without the work if the variables stand for types they
+   stood for before: code mostly runs at a few types. A site keeps rows of
+   the types of its variables, each followed by the type they gave. */
+static Type *closed_type(const Code *code, int base)
+{
+    Code *site = (Code *)code;
+    size_t width = (size_t)code->count + 1;
+    Type **row;
+    Type *type;
+    int i;
+    int k;
+
+    if (site->closed == NULL) {
+        site->closed = xmalloc(CLOSED_KEPT * width * sizeof(Type *));
+        memset(site->closed, 0, CLOSED_KEPT * width * sizeof(Type *));
+    }
+    /* Evaluating one of them may come by here again, so they are all
+       evaluated before any is compared. */
+    for (i = 0; i < code->count; i++) {
+        (void)FORCE(locals[base + code->slots[i]]);
+    }
+    for (k = 0; k < CLOSED_KEPT; k++) {
+        row = site->closed + (size_t)k * width;
+        if (row[code->count] == NULL) {
+            break;
+        }
+        for (i = 0; i < code->count; i++) {
+            if (row[i] != FORCE(locals[base + code->slots[i]])->b.type) {
+                break;
+            }
+        }
+        if (i == code->count) {
+            return row[code->count];
+        }
+    }
+    type = close_type(code->type, code, base);
+    row = site->closed + (size_t)site->closed_next * width;
+    site->closed_next = (site->closed_next + 1) % CLOSED_KEPT;
+    for (i = 0; i < code->count; i++) {
+        row[i] = FORCE(locals[base + code->slots[i]])->b.type;
+    }
+    row[code->count] = type;
+    return type;
+}
+
 /* The method of a C_METHOD. What was found the last time is kept, as
    long as no instances come: code mostly runs at one type, also where
    the type is a variable. A type without variables in it is made once,
@@ -380,8 +431,7 @@ static Type *close_type(Type *type, const Code *code, int base)
 static Value *method_of(const Code *code, int base)
 {
     Code *site = (Code *)code;
-    Type *type = code->count > 0 ? close_type(code->type, code, base)
-                                 : code->type;
+    Type *type = code->count > 0 ? closed_type(code, base) : code->type;
     Value *method;
 
     if (code->method != NULL && code->method_type == type
@@ -503,7 +553,7 @@ static Value *delay(const Code *code, int base)
     case C_CONSTRUCT:
         return construct(code, base);
     case C_TYPE:
-        return make_type(close_type(code->type, code, base));
+        return make_type(closed_type(code, base));
     default:
         break;
     }
@@ -668,10 +718,25 @@ static Value *complete(Value *function, int first, int count)
    are not used after it. */
 #define LET_GO(eval) \
     do { \
-        for (i = 0; i < (eval)->let_go_count; i++) { \
-            SLOT((eval)->let_go[i]) = NULL; \
+        const int *let_go = (eval)->let_go; \
+        int let_go_count = (eval)->let_go_count; \
+        \
+        for (i = 0; i < let_go_count; i++) { \
+            SLOT(let_go[i]) = NULL; \
         } \
     } while (0)
+
+/* Copies `count` values. The loops of the machine are a few values long,
+   and what they read does not change while they run: said like this, the
+   compiler does not read it again for every value. */
+static inline void copy_values(Value **to, Value *const *from, int count)
+{
+    int i;
+
+    for (i = 0; i < count; i++) {
+        to[i] = from[i];
+    }
+}
 
 /* Whether argument number `index` is one that the function always
    evaluates: see strictness. */
@@ -830,6 +895,8 @@ static Value *run(const Code *code, int base, Value *value)
     const Code *call = NULL;
     const Code *eval = NULL;
     const Code *argument;
+    const int *slots; /* of the call whose arguments are being worked out */
+    int count;
     Value *given;
     unsigned strict = 0;
     int index = 0;
@@ -850,9 +917,8 @@ static Value *run(const Code *code, int base, Value *value)
                 }
                 target = stack[stack_size - 1].top;
                 reserve(target + callee->slot_count);
-                for (i = 0; i < callee->capture_count; i++) {
-                    locals[target + i] = value->b.fields[i];
-                }
+                copy_values(locals + target, value->b.fields,
+                            callee->capture_count);
                 if (stack[stack_size - 1].kind == F_UPDATE) {
                     /* The thunk on top of the stack is waiting for exactly
                        this value, so this thunk shares its frame: it
@@ -954,7 +1020,7 @@ static Value *run(const Code *code, int base, Value *value)
             value = construct(code, base);
             break;
         case C_TYPE:
-            value = make_type(close_type(code->type, code, base));
+            value = make_type(closed_type(code, base));
             break;
         case C_METHOD:
             value = method_of(code, base);
@@ -1003,10 +1069,13 @@ static Value *run(const Code *code, int base, Value *value)
             code = code->next;
             continue;
         case C_FIELDS: {
-            Value **fields = SLOT(code->slot)->b.fields;
+            Value *const *fields = SLOT(code->slot)->b.fields;
+            Value **to = &SLOT(code->tag);
+            const int *from = code->slots;
+            int count = code->count;
 
-            for (i = 0; i < code->count; i++) {
-                SLOT(code->tag + i) = fields[code->slots[i]];
+            for (i = 0; i < count; i++) {
+                to[i] = fields[from[i]];
             }
             code = code->next;
             continue;
@@ -1163,10 +1232,20 @@ static Value *run(const Code *code, int base, Value *value)
            always evaluates is evaluated here, where no thunk has to be
            made for it: the call goes on when its value is there
            (F_ARGUMENT). */
-        for (; index < call->count; index++) {
+        slots = call->slots;
+        count = call->count;
+        for (; index < count; index++) {
+            /* Most arguments are variables: nothing is made for one. */
+            if (slots[index] >= 0) {
+                given = SLOT(slots[index]);
+                if (!IS_STRICT(strict, index) || given->kind < V_THUNK) {
+                    locals[sp++] = given;
+                    continue;
+                }
+            }
             argument = call->codes[index];
-            if (call->slots[index] >= 0) {
-                given = SLOT(call->slots[index]);
+            if (slots[index] >= 0) {
+                /* Still to be evaluated: below. */
             } else if (argument->kind == C_CONST) {
                 given = argument->u.value;
             } else if (argument->kind == C_CLOSURE
@@ -1251,7 +1330,7 @@ static Value *run(const Code *code, int base, Value *value)
             }
             locals[sp++] = given;
         }
-        if (index < call->count) {
+        if (index < count) {
             continue;
         }
         if (function == NULL) {
@@ -1340,9 +1419,7 @@ static Value *run(const Code *code, int base, Value *value)
             reserve(target + had + argc);
             memmove(locals + target + had, locals + at,
                     (size_t)argc * sizeof(Value *));
-            for (i = 0; i < had; i++) {
-                locals[target + i] = function->b.arguments[i];
-            }
+            copy_values(locals + target, function->b.arguments, had);
             at = target;
             argc += had;
             function = function->c.function;
@@ -1377,9 +1454,8 @@ static Value *run(const Code *code, int base, Value *value)
                     memmove(to, from, (size_t)argc * sizeof(Value *));
                 }
             }
-            for (i = 0; i < callee->capture_count; i++) {
-                locals[target + callee->arity + i] = function->b.fields[i];
-            }
+            copy_values(locals + target + callee->arity, function->b.fields,
+                        callee->capture_count);
             base = target;
             goto start;
         default:

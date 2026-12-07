@@ -162,6 +162,10 @@ struct Code {
     Value *method;
     Type *method_type;
     const void *method_instances;
+    /* C_TYPE, C_METHOD with variables: the types they stood for the last
+       few times, and the type each gave (closed_type in eval.c). */
+    Type **closed;
+    int closed_next;
     const Token *token;       /* where in the program it comes from */
     int id;                   /* compile.c: its number in its function */
 };
@@ -242,6 +246,7 @@ struct Builtin {
 #define TAG_NOTHING 0
 #define TAG_JUST 1
 
+void start_values(void); /* eval.c: before any value is made */
 Value *make_int(long number); /* may be shared: never change it */
 Value *make_unshared_int(long number); /* for one that is changed */
 Value *make_char(long code);

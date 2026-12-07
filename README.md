@@ -25,6 +25,10 @@ nix run . -- -i lib foo.hs # run a program in the interpreter
 nix develop                # a shell with the tools, for work by hand
 ```
 
+The interpreter of the flake is built twice: once to count which way its
+branches go while it runs the tests, and once more with those counts, which
+makes it about 7% faster (`profile` in `nix/outputs.nix`).
+
 The submodules come first, since the pin is in one of them. The apps
 (`nix run .#NAME`) work on the checkout they are started in, where they
 keep `build/`. A new file is seen by the flake once git tracks it

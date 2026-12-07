@@ -77,6 +77,7 @@ static int interpret(int argc, char **argv)
     int bottom = 0;
 
     gc_start(&bottom);
+    start_values();
     return interpret_program(argc, argv);
 }
 
