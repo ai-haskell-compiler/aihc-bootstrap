@@ -4,7 +4,7 @@ module Data.Vector.Mutable where
 -- several kinds of such vectors (boxed, unboxed, ...) that work in any
 -- monad with state; here there is one kind, in ST.
 
-import Control.Monad.ST (ST (..))
+import Control.Monad.ST (ST, unsafeIOToST)
 import Interpreter.Array (MutableArray)
 import qualified Interpreter.Array as A
 import Prelude hiding (drop, foldr, length, read, replicate, take)
@@ -20,7 +20,7 @@ null :: MVector s a -> Bool
 null vector = length vector == 0
 
 replicate :: Int -> a -> ST s (MVector s a)
-replicate count a = ST (fmap (MVector 0 (max 0 count)) (A.new (max 0 count) a))
+replicate count a = unsafeIOToST (fmap (MVector 0 (max 0 count)) (A.new (max 0 count) a))
 
 -- The elements are not to be read before they are written.
 new :: Int -> ST s (MVector s a)
@@ -33,13 +33,13 @@ read :: MVector s a -> Int -> ST s a
 read (MVector start count elements) i =
   if i < 0 || i >= count
     then error "Data.Vector.Mutable.read: the index is out of range"
-    else ST (A.read elements (start + i))
+    else unsafeIOToST (A.read elements (start + i))
 
 write :: MVector s a -> Int -> a -> ST s ()
 write (MVector start count elements) i a =
   if i < 0 || i >= count
     then error "Data.Vector.Mutable.write: the index is out of range"
-    else ST (A.write elements (start + i) a)
+    else unsafeIOToST (A.write elements (start + i) a)
 
 unsafeRead :: MVector s a -> Int -> ST s a
 unsafeRead = read
@@ -76,7 +76,7 @@ drop n vector = let k = max 0 (min n (length vector)) in slice k (length vector 
 -- A new vector with the same elements and room for that many more, which
 -- are not to be read before they are written.
 grow :: MVector s a -> Int -> ST s (MVector s a)
-grow (MVector start count elements) more = ST (do
+grow (MVector start count elements) more = unsafeIOToST (do
   larger <- A.new (count + more) A.uninitialised
   A.copy elements start larger 0 count
   pure (MVector 0 (count + more) larger))
@@ -85,11 +85,11 @@ unsafeGrow :: MVector s a -> Int -> ST s (MVector s a)
 unsafeGrow = grow
 
 clone :: MVector s a -> ST s (MVector s a)
-clone (MVector start count elements) = ST (fmap (MVector 0 count) (A.clone elements start count))
+clone (MVector start count elements) = unsafeIOToST (fmap (MVector 0 count) (A.clone elements start count))
 
 -- copy target source
 copy :: MVector s a -> MVector s a -> ST s ()
-copy (MVector to _ target) (MVector from count source) = ST (A.copy source from target to count)
+copy (MVector to _ target) (MVector from count source) = unsafeIOToST (A.copy source from target to count)
 
 unsafeCopy :: MVector s a -> MVector s a -> ST s ()
 unsafeCopy = copy

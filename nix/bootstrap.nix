@@ -18,10 +18,21 @@
 }: let
   inherit (pkgs) lib;
 
-  # The repository's files that a bootstrap reads.
+  # The repository's files that a bootstrap reads, and no others: a change
+  # to any of them builds every stage again.
   repository = lib.fileset.toSource {
     root = ../.;
-    fileset = lib.fileset.unions [../scripts ../lib ../glue ../vendor];
+    fileset = lib.fileset.unions [
+      ../scripts/plan.py
+      ../scripts/fetch-sources.py
+      ../scripts/bootstrap.py
+      ../scripts/run-aihc.sh
+      ../scripts/hsc2hs.sh
+      ../scripts/missing-tool.sh
+      ../lib
+      ../glue
+      ../vendor
+    ];
   };
 
   # The hash of the sources. AIHC's mirror of Hackage answers for Hackage

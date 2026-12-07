@@ -60,8 +60,8 @@ CONSTRAINTS = (['--constraint', 'zlib -pkg-config'] if FULL else
                ['--constraint', 'aihc -hackage', '--constraint', 'aihc -pretty-ui'])
 # Every splice runs as native code, not in the WebAssembly sandbox: an AIHC
 # without Hackage support cannot build the sandbox's image, which looks for
-# its packages nowhere else. The native program of a module's splices looks
-# for them in the directory of the module's splice package, where the
+# its packages nowhere else. The native program of a package's splices looks
+# for them in the directory of the package's splice package, where the
 # packages of the workspace are put (native_splices).
 NOT_BUILT = ('test', 'tests', 'testsuite', 'test-suite', 'bench', 'benchmark', 'benchmarks')
 SPLICE_EXTENSIONS = re.compile(rb'\b(TemplateHaskell|QuasiQuotes)\b')
@@ -188,17 +188,17 @@ def closure(name):
 
 def native_splices(name):
     """The flags that run every splice as native code. The native program
-    of a module's splices looks for packages in the directory of the
-    module's splice package, so the workspace's packages that the module's
-    package needs are linked there."""
+    of a package's splices looks for packages in the directory of the
+    package's splice package, which all its modules share, so the
+    workspace's packages that the package needs are linked there."""
     arguments = []
     for package in info:
         arguments += ['--unsafe-disable-th-sandbox', 'aihc' if package == 'aihc-stage1' else package]
     wanted = closure(name)
-    for package, module in splice_modules():
+    for package in sorted({package for package, _ in splice_modules()}):
         if package not in wanted:
             continue
-        splices = '%s/target-%s/%s/splices/%s/%s' % (out, name, HOST, package, module)
+        splices = '%s/target-%s/%s/splices/%s/aihc-package' % (out, name, HOST, package)
         os.makedirs(splices, exist_ok=True)
         # The splices need no more than the package needs.
         for entry in closure(package):

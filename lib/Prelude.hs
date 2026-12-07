@@ -4,6 +4,9 @@ module Prelude
     -- this and the defining module sees one definition.
     readFile,
     writeFile,
+    getLine,
+    getContents,
+    interact,
     appendFile,
     IOError,
     ioError,
@@ -24,7 +27,7 @@ where
 
 import Control.Exception (ErrorCall (..), throw)
 import Data.Char (isSpace)
-import System.IO (appendFile, hPutStr, hPutStrLn, readFile, stdout, writeFile)
+import System.IO (appendFile, getContents, getLine, hPutStr, hPutStrLn, interact, readFile, stdout, writeFile)
 import Data.List (foldl1, foldr1, scanl)
 import Data.Ratio (rationalLiteral)
 import GHC.Float ()

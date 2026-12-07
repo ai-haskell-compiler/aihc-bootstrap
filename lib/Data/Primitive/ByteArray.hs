@@ -7,7 +7,7 @@ module Data.Primitive.ByteArray where
 -- elements of that type. AIHC reads and writes single bytes, so here the
 -- element is Word8.
 
-import Control.Monad.ST (ST (..))
+import Control.Monad.ST (ST, unsafeIOToST)
 import Data.ByteString (ByteString)
 import qualified Data.ByteString as B
 import Data.Word (Word8)
@@ -20,16 +20,16 @@ data ByteArray = ByteArray ByteString
 
 -- All bytes are zero.
 newByteArray :: Int -> ST s (MutableByteArray s)
-newByteArray count = ST (fmap MutableByteArray (bytesNew count))
+newByteArray count = unsafeIOToST (fmap MutableByteArray (bytesNew count))
 
 newPinnedByteArray :: Int -> ST s (MutableByteArray s)
 newPinnedByteArray = newByteArray
 
 readByteArray :: MutableByteArray s -> Int -> ST s Word8
-readByteArray (MutableByteArray bytes) i = ST (pure (B.index bytes i) >>= \byte -> seq byte (pure byte))
+readByteArray (MutableByteArray bytes) i = unsafeIOToST (pure (B.index bytes i) >>= \byte -> seq byte (pure byte))
 
 writeByteArray :: MutableByteArray s -> Int -> Word8 -> ST s ()
-writeByteArray (MutableByteArray bytes) i byte = ST (bytesPoke bytes i byte)
+writeByteArray (MutableByteArray bytes) i byte = unsafeIOToST (bytesPoke bytes i byte)
 
 indexByteArray :: ByteArray -> Int -> Word8
 indexByteArray (ByteArray bytes) i = B.index bytes i
@@ -43,12 +43,12 @@ getSizeofMutableByteArray (MutableByteArray bytes) = pure (B.length bytes)
 -- copyByteArray target at source from count
 copyByteArray :: MutableByteArray s -> Int -> ByteArray -> Int -> Int -> ST s ()
 copyByteArray (MutableByteArray target) at (ByteArray source) from count =
-  ST (bytesBlit target at source from count)
+  unsafeIOToST (bytesBlit target at source from count)
 
 -- As copyByteArray, between mutable arrays, which may be the same one.
 moveByteArray :: MutableByteArray s -> Int -> MutableByteArray s -> Int -> Int -> ST s ()
 moveByteArray (MutableByteArray target) at (MutableByteArray source) from count =
-  ST (bytesBlit target at source from count)
+  unsafeIOToST (bytesBlit target at source from count)
 
 copyMutableByteArray :: MutableByteArray s -> Int -> MutableByteArray s -> Int -> Int -> ST s ()
 copyMutableByteArray = moveByteArray

@@ -332,6 +332,8 @@ static void lex_char(Lexer *lexer, Token *token)
 }
 
 /* 123, 0x7f, 0o17, 0b101. Underscores between digits are skipped. */
+static int has_extension(const Lexer *lexer, const char *name);
+
 static void lex_number(Lexer *lexer, Token *token)
 {
     const char *start = lexer->p;
@@ -387,6 +389,10 @@ static void lex_number(Lexer *lexer, Token *token)
     if (too_big) {
         token->big = 2;
         token->text = copy_string(start, (size_t)(lexer->p - start));
+    }
+    /* With MagicHash, 8# is an Int#, and an Int# is an Int here. */
+    if (*lexer->p == '#' && has_extension(lexer, "MagicHash")) {
+        advance(lexer);
     }
 }
 
@@ -498,6 +504,15 @@ Token *lex(const char *file, const char *source, const char ***extensions)
             lex_char(&lexer, token);
         } else if (isalpha((unsigned char)c) || c == '_') {
             lex_identifier(&lexer, token);
+        } else if (has_extension(&lexer, "UnboxedTuples")
+                   && ((c == '(' && lexer.p[1] == '#' && lexer.p[2] != ')')
+                       || (c == '#' && lexer.p[1] == ')'))) {
+            /* An unboxed tuple is a tuple here: (# a, b #) is (a, b), and
+               (# a #) is (a). */
+            token->kind = T_SPECIAL;
+            token->text = copy_string(c == '(' ? "(" : ")", 1);
+            advance(&lexer);
+            advance(&lexer);
         } else if (is_special(c)) {
             token->kind = T_SPECIAL;
             token->text = copy_string(lexer.p, 1);
