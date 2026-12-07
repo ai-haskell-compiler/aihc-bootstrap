@@ -158,6 +158,9 @@ int types_equal(Type *a, Type *b)
 {
     a = prune(a);
     b = prune(b);
+    if (a == b) {
+        return 1;
+    }
     if (a->kind != b->kind) {
         return 0;
     }

@@ -221,8 +221,11 @@ static Remembered *remembered[REMEMBERED_BUCKETS];
 static Instance *remembered_since = NULL; /* all_instances when it began */
 
 /* A hash of the type, or 0 if the type has something in it that a later
-   lookup could see differently: a variable or an associated type. */
-static unsigned long hash_type(Type *type)
+   lookup could see differently: a variable or an associated type. If
+   `unknowns` is set, a type that nothing was ever found out about (the s
+   of an ST s that runST runs) is hashed as itself: once something is
+   found out about it, the hash is another one. */
+static unsigned long hash_type_with(Type *type, int unknowns)
 {
     unsigned long function;
     unsigned long argument;
@@ -235,18 +238,47 @@ static unsigned long hash_type(Type *type)
         }
         return (unsigned long)(size_t)type->constructor / 8 * 2654435761UL + 1;
     case TY_APP:
-        function = hash_type(type->function);
-        argument = function == 0 ? 0 : hash_type(type->argument);
+        function = hash_type_with(type->function, unknowns);
+        argument = function == 0 ? 0
+                                 : hash_type_with(type->argument, unknowns);
         if (argument == 0) {
             return 0;
         }
         return (function * 31 + argument) * 2654435761UL + 7;
-    case TY_RIGID:
     case TY_META:
+        if (unknowns) {
+            return (unsigned long)(size_t)type / 8 * 2654435761UL + 3;
+        }
+        break;
+    case TY_RIGID:
     case TY_FORALL:
         break;
     }
     return 0;
+}
+
+static unsigned long hash_type(Type *type)
+{
+    return hash_type_with(type, 0);
+}
+
+/* The type with every associated type in it replaced by what it stands
+   for, where that is known. */
+static Type *without_families(Type *type)
+{
+    Type *function;
+    Type *argument;
+
+    type = reduce_family(type);
+    if (type->kind != TY_APP) {
+        return type;
+    }
+    function = without_families(type->function);
+    argument = without_families(type->argument);
+    if (function == type->function && argument == type->argument) {
+        return type;
+    }
+    return new_type_application(function, argument);
 }
 
 static void forget_if_instances_came(void)
@@ -288,10 +320,16 @@ static Value *look_up_method(Global *method, Type *type);
 
 Value *find_method(Global *method, Type *type)
 {
-    unsigned long hash = hash_type(type);
+    unsigned long hash = hash_type_with(type, 1);
     Remembered *entry;
     Value *value;
 
+    if (hash == 0) {
+        /* Monad (ST s) is asked for at every step of an ST action, and
+           Eq (Token Text) for every token a parser compares. */
+        type = without_families(type);
+        hash = hash_type_with(type, 1);
+    }
     if (hash == 0) {
         return look_up_method(method, type);
     }

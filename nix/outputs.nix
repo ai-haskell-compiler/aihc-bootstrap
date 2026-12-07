@@ -6,7 +6,8 @@
 
   # The interpreter, built with the C compiler of a stdenv. Strict C99
   # builds with any compiler; the checks build it with clang and GCC.
-  interpreterWith = stdenv:
+  # `flags` are more flags for the compiler.
+  interpreterWith = stdenv: flags:
     stdenv.mkDerivation {
       pname = "aihc-bootstrap";
       version = "0";
@@ -16,7 +17,7 @@
       };
       buildPhase = ''
         runHook preBuild
-        $CC -std=c99 -pedantic -Wall -Wextra -Werror -g -O2 \
+        $CC -std=c99 -pedantic -Wall -Wextra -Werror -g -O2 ${flags} \
           -o aihc-bootstrap src/*.c -lm -lpthread
         runHook postBuild
       '';
@@ -27,9 +28,32 @@
       '';
       meta.mainProgram = "aihc-bootstrap";
     };
+
+  # Which way the branches of the interpreter go when it runs the tests:
+  # an interpreter that counts them runs tests/run.sh. clang then lays the
+  # machine out for the paths that are taken, which makes it about a tenth
+  # faster. The counts depend on where memory happens to be, so two builds
+  # of the interpreter need not be the same byte for byte; what it
+  # computes does not change.
+  profile =
+    pkgs.runCommand "aihc-bootstrap-profile" {
+      nativeBuildInputs = [pkgs.llvm];
+    } ''
+      cp -r ${lib.fileset.toSource {
+        inherit root;
+        fileset = lib.fileset.unions [../tests ../lib];
+      }}/. .
+      chmod -R u+w .
+      mkdir build counts
+      LLVM_PROFILE_FILE=$PWD/counts/%p.profraw \
+        AIHC_INTERPRETER=${lib.getExe (interpreterWith pkgs.clangStdenv "-fprofile-instr-generate")} \
+        sh tests/run.sh
+      llvm-profdata merge -o $out counts
+    '';
+
   # clang everywhere: the interpreter of the apps, and the C compiler that
   # AIHC runs.
-  interpreter = interpreterWith pkgs.clangStdenv;
+  interpreter = interpreterWith pkgs.clangStdenv "-fprofile-instr-use=${profile}";
 
   # tests/run.sh with an interpreter; gcEvery collects after every that
   # many bytes, so that a value freed too early is found at once.
@@ -170,7 +194,7 @@ in {
   checks =
     {
       tests-clang = testsWith "tests-clang" interpreter null;
-      tests-gcc = testsWith "tests-gcc" (interpreterWith pkgs.gccStdenv) null;
+      tests-gcc = testsWith "tests-gcc" (interpreterWith pkgs.gccStdenv "") null;
       tests-gc = testsWith "tests-gc" interpreter 100000;
       inherit lint;
     }

@@ -240,15 +240,20 @@ typedef struct CellList {
     size_t capacity;
 } CellList;
 
-static void add_cell(CellList *list, char *cell, size_t size,
-                     unsigned char *state)
+static void grow_cells(CellList *list)
+{
+    list->capacity = list->capacity * 2 + 4096;
+    list->cells = realloc(list->cells, list->capacity * sizeof(Pending));
+    if (list->cells == NULL) {
+        out_of_memory();
+    }
+}
+
+static inline void add_cell(CellList *list, char *cell, size_t size,
+                            unsigned char *state)
 {
     if (list->count == list->capacity) {
-        list->capacity = list->capacity * 2 + 4096;
-        list->cells = realloc(list->cells, list->capacity * sizeof(Pending));
-        if (list->cells == NULL) {
-            out_of_memory();
-        }
+        grow_cells(list);
     }
     list->cells[list->count].cell = cell;
     list->cells[list->count].size = size;
@@ -705,7 +710,6 @@ Value *gc_alloc_value(int field_count)
     void **words;
     unsigned char *state;
     size_t cell_size;
-    size_t i;
     int size_class;
 
     if (size > 256 || allocated >= threshold) {
@@ -721,8 +725,18 @@ Value *gc_alloc_value(int field_count)
     free_cells[size_class] = words[0];
     *state = (unsigned char)(CELL_USED | CELL_VALUE);
     add_cell(&young_cells, (char *)words, cell_size, state);
-    for (i = 0; i < size / sizeof(void *); i++) {
-        words[i] = NULL;
+    /* Zeroed word by word: a value is four words, and most have two
+       more or none. A call of memset costs more than they do. */
+    words[0] = NULL;
+    words[1] = NULL;
+    words[2] = NULL;
+    words[3] = NULL;
+    if (field_count > 0) {
+        words[4] = NULL;
+        words[5] = NULL;
+        if (field_count > 2) {
+            memset(words + 6, 0, (size_t)(field_count - 2) * sizeof(void *));
+        }
     }
     allocated += cell_size;
     return (Value *)words;
