@@ -92,6 +92,18 @@ isProperSubsetOf left right = size left < size right && isSubsetOf left right
 filter :: (a -> Bool) -> Set a -> Set a
 filter keep (Set m) = Set (M.filterWithKey (\a _ -> keep a) m)
 
+-- The elements that keep p, which must hold of the elements up to some
+-- element and of none after it; and the others.
+takeWhileAntitone :: (a -> Bool) -> Set a -> Set a
+takeWhileAntitone keep (Set m) = Set (M.takeWhileAntitone keep m)
+
+dropWhileAntitone :: (a -> Bool) -> Set a -> Set a
+dropWhileAntitone leave (Set m) = Set (M.dropWhileAntitone leave m)
+
+-- The elements below the element, and those above it.
+split :: Ord a => a -> Set a -> (Set a, Set a)
+split a (Set m) = let (below, above) = M.split a m in (Set below, Set above)
+
 partition :: (a -> Bool) -> Set a -> (Set a, Set a)
 partition keep set = (filter keep set, filter (not . keep) set)
 

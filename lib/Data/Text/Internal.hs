@@ -12,4 +12,4 @@ pattern Text :: Array -> Int -> Int -> Text
 pattern Text array offset count <- (internals -> (array, offset, count))
 
 internals :: Text -> (Array, Int, Int)
-internals text = (ByteArray (), 0, B.length (encodeUtf8 text))
+internals text = let bytes = encodeUtf8 text in (ByteArray bytes, 0, B.length bytes)

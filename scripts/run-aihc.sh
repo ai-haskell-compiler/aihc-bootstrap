@@ -51,6 +51,9 @@ $aihc/components/aihc-resolve/src
 $aihc/components/aihc-tc/src
 $aihc/tooling/aihc-hackage/src
 $aihc/../aihc-parser/src
+$aihc/../aihc-parser/src-instances/data
+$aihc/../aihc-parser/src-instances/generic
+$aihc/../aihc-parser/src-instances/nfdata
 $aihc/../aihc-cpp/src
 $aihc/../aihc-cabal-syntax/src
 "

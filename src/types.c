@@ -643,6 +643,19 @@ void prepare_instance(Instance *instance)
         instance->head = parse_type(instance->module, instance->head_start,
                                     instance->head_end, &instance->variables,
                                     &instance->variable_count, 1);
+        if (instance->is_standalone) {
+            /* The type the instance is derived for is the one its head
+               starts with. */
+            Type *type = instance->head;
+
+            while (type->kind == TY_APP) {
+                type = type->function;
+            }
+            if (type->kind != TY_CON) {
+                TODO_AT(token, "standalone deriving for a type without a name");
+            }
+            instance->derived_type = type->constructor;
+        }
     }
     instance->class = entity->class;
 }

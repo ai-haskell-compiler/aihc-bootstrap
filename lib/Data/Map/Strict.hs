@@ -43,6 +43,15 @@ alter f key m = case f (L.lookup key m) of
 findWithDefault :: Ord k => a -> k -> Map k a -> a
 findWithDefault fallback key m = seq fallback (L.findWithDefault fallback key m)
 
+mapAccum :: (s -> a -> (s, b)) -> s -> Map k a -> (s, Map k b)
+mapAccum f start m = let (end, result) = L.mapAccum f start m in (end, strict result)
+
+mapAccumWithKey :: (s -> k -> a -> (s, b)) -> s -> Map k a -> (s, Map k b)
+mapAccumWithKey f start m = let (end, result) = L.mapAccumWithKey f start m in (end, strict result)
+
+mergeWithKey :: Ord k => (k -> a -> b -> Maybe c) -> (Map k a -> Map k c) -> (Map k b -> Map k c) -> Map k a -> Map k b -> Map k c
+mergeWithKey f onlyLeft onlyRight left right = strict (L.mergeWithKey f onlyLeft onlyRight left right)
+
 fromList :: Ord k => [(k, a)] -> Map k a
 fromList = foldl' (\m (k, a) -> insert k a m) L.empty
 

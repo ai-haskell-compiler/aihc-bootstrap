@@ -9,12 +9,12 @@ module System.Process where
 -- caller that waits for the program at once, as hsc2hs does, but not one
 -- that talks to the program while it runs.
 
-import Control.Exception (IOException (..), throwIO)
+import Control.Exception (IOException (..), finally, throwIO)
 import qualified Data.ByteString as B
 import Data.Char (isAlphaNum)
 import System.Directory (findExecutable, getTemporaryDirectory, removeFile)
 import System.Exit (ExitCode (..))
-import System.IO (Handle, IOMode (..), openFile, stderr, stdout)
+import System.IO (Handle, IOMode (..), hClose, openFile, stderr, stdout)
 
 data CmdSpec
   = ShellCommand String
@@ -34,17 +34,20 @@ data CreateProcess = CreateProcess
     std_out :: StdStream,
     std_err :: StdStream,
     -- Windows only: whether to wait for the program's own children too.
-    use_process_jobs :: Bool
+    use_process_jobs :: Bool,
+    -- Whether Ctrl-C is for the program alone while it runs. It is: the
+    -- interpreter waits for the program in any case.
+    delegate_ctlc :: Bool
   }
 
 -- The program has ended when there is a handle: this is how it ended.
 data ProcessHandle = ProcessHandle ExitCode
 
 proc :: FilePath -> [String] -> CreateProcess
-proc program arguments = CreateProcess (RawCommand program arguments) Nothing Nothing Inherit Inherit Inherit False
+proc program arguments = CreateProcess (RawCommand program arguments) Nothing Nothing Inherit Inherit Inherit False False
 
 shell :: String -> CreateProcess
-shell command = CreateProcess (ShellCommand command) Nothing Nothing Inherit Inherit Inherit False
+shell command = CreateProcess (ShellCommand command) Nothing Nothing Inherit Inherit Inherit False False
 
 -- The exit code, what the program wrote to standard output, and what it
 -- wrote to standard error. The String is its standard input.
@@ -125,6 +128,12 @@ createProcess process = do
       Inherit -> copy inherited file >> pure Nothing
       NoStream -> removeFile file >> pure Nothing
     copy handle file = B.readFile file >>= B.hPut handle >> removeFile file
+
+-- The body with the handles of the program, which are closed after it.
+withCreateProcess :: CreateProcess -> (Maybe Handle -> Maybe Handle -> Maybe Handle -> ProcessHandle -> IO a) -> IO a
+withCreateProcess process body = do
+  (input, output, errors, handle) <- createProcess process
+  body input output errors handle `finally` mapM_ (maybe (pure ()) hClose) [input, output, errors]
 
 -- The program with the given standard output and error, as in process.
 runProcess :: FilePath -> [String] -> Maybe FilePath -> Maybe [(String, String)] -> Maybe Handle -> Maybe Handle -> Maybe Handle -> IO ProcessHandle
