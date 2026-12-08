@@ -205,11 +205,16 @@ sources from Hackage.
 3. The executable of that build builds macOS once more. The output must be
    the same byte for byte.
 4. It builds Linux (`--target linux-amd64`) with that executable too.
-5. It runs the checks of AIHC's release workflow:
+5. It builds hsc2hs for each target with that executable
+   (`build/release/hsc2hs-TARGET`). The flag `in-ghc-tree` makes hsc2hs
+   find `template-hsc.h` in `../lib` from its executable. Thus, the
+   directory can go in any location.
+6. It runs the checks of AIHC's release workflow, for AIHC and for hsc2hs:
    - no build path in the executables;
-   - the macOS one loads only libraries of macOS and needs macOS 12;
-   - the Linux one is static;
-   - the macOS one builds and runs an example.
+   - the macOS ones load only libraries of macOS and need macOS 12;
+   - the Linux ones are static;
+   - the macOS AIHC builds and runs an example;
+   - the macOS hsc2hs, in a different directory, reads a `.hsc` file.
 
 Each build runs in an environment that has nothing of the host: `env -i`
 with `HOME`, the Nix paths of the dev shell, and the shell file of the
@@ -218,12 +223,20 @@ target. The dev shell's compiler and linker flags (`NIX_CFLAGS_COMPILE`,
 
 ```sh
 nix run .#package-release -- --out build/dist \
+  --hsc2hs apple-arm64=build/release/hsc2hs-apple-arm64 \
+  --hsc2hs linux-amd64=build/release/hsc2hs-linux-amd64 \
   apple-arm64=build/release/aihc-macos-a linux-amd64=build/release/aihc-linux
 ```
 
-compresses each executable with gzip, as AIHC's own releases do
-(`aihc-VERSION-TARGET.gz`, not a tar archive), and writes `SHA256SUMS`.
-The files depend only on the executables: gzip stores no name or time.
+compresses each AIHC executable with gzip, as AIHC's own releases do
+(`aihc-VERSION-TARGET.gz`, not a tar archive). It puts each hsc2hs in a
+tar archive, `hsc2hs-0.68.10-TARGET.tar.gz`, with `bin/hsc2hs` and
+`lib/template-hsc.h`. It also writes `SHA256SUMS`. The files depend only
+on their contents: gzip stores no name or time, and the tar archives have
+fixed times, owners and modes.
+
+To use a released hsc2hs, extract the archive and set `AIHC_HSC2HS` to its
+`bin/hsc2hs`.
 
 ## Type classes without dictionaries
 

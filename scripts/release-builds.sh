@@ -10,9 +10,12 @@
 # 3. The same, built by that executable (aihc-macos-b). The two must be the
 #    same byte for byte.
 # 4. AIHC for linux-amd64, built by aihc-macos-a (aihc-linux).
+# 5. hsc2hs for each target, built by aihc-macos-a (hsc2hs-TARGET): a
+#    release file, with bin/hsc2hs and lib/template-hsc.h.
 #
-# Each build runs with AIHC's own scripts/self-compile-stage.sh, in a copy of
-# vendor/aihc, in an environment that has nothing of the host but HOME: the
+# The AIHC builds run with AIHC's own scripts/self-compile-stage.sh, in a
+# copy of vendor/aihc. Each build runs in an environment that has nothing of
+# the host but HOME: the
 # Nix paths of the dev shell, and the release toolchain of the target
 # (nix/release-toolchain.nix). These builds fetch their sources from Hackage.
 # They run on macOS, the Linux one with a cross compiler.
@@ -120,32 +123,75 @@ cmp "$out/aihc-macos-a" "$out/aihc-macos-b"
 echo "The two macOS builds are the same."
 stage linux "$out/aihc-macos-a" linux-amd64
 
-# The checks of AIHC's own release workflow (.github/workflows/release.yml).
-checks=$(checkout checkout-checks)
-for name in macos-a linux; do
-	(cd "$checks" && scripts/check-build-paths.sh "$out/aihc-$name" "$here" "$out" "$HOME")
-done
-# The macOS executable loads only libraries of macOS, and runs on macOS 12.
-otool -L "$out/aihc-macos-a" | tail -n +2 | awk '{print $1}' | while read -r library; do
-	case "$library" in
-	/usr/lib/* | /System/*) ;;
-	*)
-		echo "aihc-macos-a loads $library, which is not a library of macOS." >&2
-		exit 1
-		;;
-	esac
-done
-minimum=$(otool -l "$out/aihc-macos-a" | awk '/LC_BUILD_VERSION/ {found = 1} found && $1 == "minos" {print $2; exit}')
-[ "$minimum" = 12.0 ] || {
-	echo "aihc-macos-a needs macOS $minimum, not 12.0." >&2
-	exit 1
+# 5. hsc2hs for the users of the release, built as the tools are, but by the
+# release compiler and with the toolchain of each target. The flag
+# in-ghc-tree makes hsc2hs look for its template in ../lib from its
+# executable, so the files of a release can go in any directory. The release
+# compiler has its core libraries, and the packages under hsc2hs run the
+# hsc2hs of the tools.
+release_hsc2hs() { # target
+	local target=$1
+	local dir=$out/hsc2hs-$target
+	if [ -x "$dir/bin/hsc2hs" ]; then
+		return
+	fi
+	rm -rf "$dir" "$dir.part"
+	clean "$target" env XDG_CACHE_HOME="$out/tools/cache" \
+		"$out/aihc-macos-a" build hsc2hs-0.68.10 --target "$target" \
+		--constraint 'hsc2hs +in-ghc-tree' --store "$out/hsc2hs-store" \
+		--build-root "$out/build-hsc2hs-$target" -O 1 -o "$dir.part/bin" \
+		>"$out/hsc2hs-$target.log" 2>&1
+	mkdir -p "$dir.part/lib"
+	cp "$hackage/hsc2hs-0.68.10/data/template-hsc.h" "$dir.part/lib/"
+	mv "$dir.part" "$dir"
+	echo "hsc2hs-$target done"
 }
-# The Linux executable has no program interpreter and no shared library.
-if clean apple-arm64 readelf -l -d "$out/aihc-linux" | grep -E 'INTERP|NEEDED'; then
-	echo "aihc-linux is not a static executable." >&2
-	exit 1
-fi
+release_hsc2hs apple-arm64
+release_hsc2hs linux-amd64
+
+# The checks of AIHC's own release workflow (.github/workflows/release.yml),
+# for AIHC and hsc2hs.
+checks=$(checkout checkout-checks)
+for executable in aihc-macos-a aihc-linux hsc2hs-apple-arm64/bin/hsc2hs hsc2hs-linux-amd64/bin/hsc2hs; do
+	(cd "$checks" && scripts/check-build-paths.sh "$out/$executable" "$here" "$out" "$HOME")
+done
+# The macOS executables load only libraries of macOS, and run on macOS 12.
+for executable in aihc-macos-a hsc2hs-apple-arm64/bin/hsc2hs; do
+	otool -L "$out/$executable" | tail -n +2 | awk '{print $1}' | while read -r library; do
+		case "$library" in
+		/usr/lib/* | /System/*) ;;
+		*)
+			echo "$executable loads $library, which is not a library of macOS." >&2
+			exit 1
+			;;
+		esac
+	done
+	minimum=$(otool -l "$out/$executable" | awk '/LC_BUILD_VERSION/ {found = 1} found && $1 == "minos" {print $2; exit}')
+	[ "$minimum" = 12.0 ] || {
+		echo "$executable needs macOS $minimum, not 12.0." >&2
+		exit 1
+	}
+done
+# The Linux executables have no program interpreter and no shared library.
+for executable in aihc-linux hsc2hs-linux-amd64/bin/hsc2hs; do
+	if clean apple-arm64 readelf -l -d "$out/$executable" | grep -E 'INTERP|NEEDED'; then
+		echo "$executable is not a static executable." >&2
+		exit 1
+	fi
+done
 # The macOS executable builds and runs an example, with the core libraries
 # it carries.
 (cd "$checks" && clean apple-arm64 scripts/release-smoke-test.sh --aihc "$out/aihc-macos-a" --target apple-arm64)
+# The macOS hsc2hs, in another directory, finds its template and writes the
+# size of a C type.
+smoke=$(mktemp -d)
+cp -R "$out/hsc2hs-apple-arm64" "$smoke/hsc2hs"
+printf 'module Size where\nsize :: Int\nsize = #{size int}\n' >"$smoke/Size.hsc"
+(cd "$smoke" && clean apple-arm64 "$smoke/hsc2hs/bin/hsc2hs" --cross-compile --cc=clang Size.hsc)
+grep -qxF 'size = (4)' "$smoke/Size.hs" || {
+	echo "hsc2hs-apple-arm64 did not write the size of int:" >&2
+	cat "$smoke/Size.hs" >&2
+	exit 1
+}
+rm -rf "$smoke"
 echo "The checks passed."
