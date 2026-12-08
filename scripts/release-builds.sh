@@ -9,13 +9,25 @@
 # 2. AIHC at -O 2 for apple-arm64, built by STAGE1 (aihc-macos-a).
 # 3. The same, built by that executable (aihc-macos-b). The two must be the
 #    same byte for byte.
-# 4. AIHC for linux-amd64, built by aihc-macos-a (aihc-linux).
+# 4. hsc2hs and happy for linux-amd64, built by aihc-macos-a
+#    (tools-linux/).
+# 5. AIHC for linux-amd64, built by aihc-macos-a with a cross compiler
+#    (aihc-linux-cross). It fills the cache of aihc with each Hackage
+#    package and answer that a build for linux-amd64 needs.
+# 6. AIHC for linux-amd64, built on x86_64-linux by aihc-linux-cross, and
+#    again by that executable (nix/release-linux.nix). The two must be the
+#    same byte for byte (aihc-linux).
 #
-# Each build runs with AIHC's own scripts/self-compile-stage.sh, in a copy of
-# vendor/aihc, in an environment that has nothing of the host but HOME: the
-# Nix paths of the dev shell, and the release toolchain of the target
+# Steps 1 to 5 run with AIHC's own scripts/self-compile-stage.sh, in a copy
+# of vendor/aihc, in an environment that has nothing of the host but HOME:
+# the Nix paths of the dev shell, and the release toolchain of the target
 # (nix/release-toolchain.nix). These builds fetch their sources from Hackage.
-# They run on macOS, the Linux one with a cross compiler.
+#
+# Step 6 runs in the Nix sandbox, without the network, on the Linux builder
+# of Nix: on a Mac, Determinate Nix has one. Its toolchain is that of AIHC's
+# own Linux release. A cross compiler links C libraries that are other
+# builds than those of AIHC's release, so its executable cannot be the same
+# as AIHC's.
 set -euo pipefail
 
 stage1=$(cd "$(dirname "${1:?usage: release-builds.sh STAGE1 OUT}")" && pwd)/$(basename "$1")
@@ -113,17 +125,57 @@ stage() { # name compiler target
 	echo "$name done"
 }
 
-# 2-4. The release stages.
+# 2-3. The macOS release stages.
 stage macos-a "$stage1" apple-arm64
 stage macos-b "$out/aihc-macos-a" apple-arm64
 cmp "$out/aihc-macos-a" "$out/aihc-macos-b"
 echo "The two macOS builds are the same."
-stage linux "$out/aihc-macos-a" linux-amd64
+
+# 4. hsc2hs and happy for linux-amd64, for step 6. aihc-macos-a carries the
+# core libraries, and the hsc2hs of step 1 runs for the packages under
+# them.
+linux_tool() { # name release
+	clean linux-amd64 env XDG_CACHE_HOME="$out/tools-linux/cache" \
+		AIHC_HAPPY="$here/scripts/missing-tool.sh" \
+		"$out/aihc-macos-a" build "$2" --target linux-amd64 --store "$out/tools-linux/store" \
+		--build-root "$out/tools-linux/build-$1" -O 1 -o "$out/tools-linux/$1/bin" \
+		>"$out/tools-linux/$1.log" 2>&1
+}
+mkdir -p "$out/tools-linux"
+if [ ! -x "$out/tools-linux/hsc2hs/bin/hsc2hs" ]; then
+	linux_tool hsc2hs hsc2hs-0.68.10
+fi
+if [ ! -x "$out/tools-linux/happy/bin/happy" ]; then
+	linux_tool happy happy-2.1.7
+fi
+
+# 5. The cross compiler for step 6, and the cache of aihc for its build.
+stage linux-cross "$out/aihc-macos-a" linux-amd64
+
+# 6. The Linux release executable, built on Linux. Nix copies the inputs
+# into the store, where their path depends only on their contents.
+inputs=$out/linux-inputs
+rm -rf "$inputs"
+mkdir -p "$inputs/cache/aihc" "$inputs/hsc2hs" "$inputs/happy"
+cp "$out/aihc-linux-cross" "$inputs/aihc"
+(cd vendor/aihc && git archive --format=tar HEAD) | (mkdir "$inputs/src" && tar -x -C "$inputs/src")
+cp -R "$out/cache-linux-cross/aihc/hackage" "$out/cache-linux-cross/aihc/hackage-query" "$inputs/cache/aihc/"
+cp -R "$out/tools-linux/hsc2hs/bin" "$inputs/hsc2hs/bin"
+cp -R "$out/tools-linux/cache/aihc/hackage/hsc2hs-0.68.10/data" "$inputs/hsc2hs/data"
+cp -R "$out/tools-linux/happy/bin" "$inputs/happy/bin"
+cp -R "$out/tools-linux/cache/aihc/hackage/happy-lib-2.1.7/data" "$inputs/happy/data"
+nix build --impure -L -o "$out/linux-result" \
+	--expr "(import $here/nix/release-linux.nix {inputs = $inputs;}).stage2"
+cp "$out/linux-result/bin/aihc" "$out/aihc-linux"
+chmod u+w "$out/aihc-linux"
+echo "The two Linux builds are the same."
 
 # The checks of AIHC's own release workflow (.github/workflows/release.yml).
 checks=$(checkout checkout-checks)
 for name in macos-a linux; do
-	(cd "$checks" && scripts/check-build-paths.sh "$out/aihc-$name" "$here" "$out" "$HOME")
+	# A build directory of Nix on macOS is in an executable when a C library
+	# of a cross toolchain was built there.
+	(cd "$checks" && scripts/check-build-paths.sh "$out/aihc-$name" "$here" "$out" "$HOME" /nix/var/nix/builds)
 done
 # The macOS executable loads only libraries of macOS, and runs on macOS 12.
 otool -L "$out/aihc-macos-a" | tail -n +2 | awk '{print $1}' | while read -r library; do
@@ -149,3 +201,22 @@ fi
 # it carries.
 (cd "$checks" && clean apple-arm64 scripts/release-smoke-test.sh --aihc "$out/aihc-macos-a" --target apple-arm64)
 echo "The checks passed."
+
+# Each executable must be the same byte for byte as the one of AIHC's own
+# release of the same version. The .gz files can be different, since a
+# gzip can compress the same file to other bytes.
+version=$(sed -n 's/^version: *//p' vendor/aihc/bin/aihc/aihc.cabal)
+status=0
+for pair in apple-arm64:macos-a linux-amd64:linux; do
+	target=${pair%%:*}
+	name=${pair#*:}
+	curl -fsSL "https://github.com/ai-haskell-compiler/aihc/releases/download/v$version/aihc-$version-$target.gz" |
+		gzip -dc >"$out/aihc-release-$target"
+	if cmp -s "$out/aihc-$name" "$out/aihc-release-$target"; then
+		echo "aihc-$name is the same as aihc-$version-$target of AIHC's release."
+	else
+		echo "aihc-$name is not the same as aihc-$version-$target of AIHC's release." >&2
+		status=1
+	fi
+done
+exit "$status"

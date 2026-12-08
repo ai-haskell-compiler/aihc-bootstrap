@@ -164,8 +164,17 @@ The compiler that this gives can then build AIHC at `-O 2` with AIHC's own
 
 The executables of a release of this repository are built with the C
 toolchain of AIHC's own release, from the nixpkgs that `vendor/aihc`
-pins (`nix/release-toolchain.nix`). On a Mac, both are built there: the
-macOS one natively, the Linux one with a cross compiler.
+pins. The macOS one is built natively on a Mac
+(`nix/release-toolchain.nix`). The Linux one is built on x86_64-linux
+(`nix/release-linux.nix`), as AIHC's own release is: a cross compiler links
+C libraries that Nix builds on the Mac, which are not the same files as
+those of AIHC's release. On a Mac, the Linux builder of Determinate Nix
+builds it, under Rosetta. Give that builder more than its default of one
+CPU and 8 GiB, in `/etc/determinate/config.json`:
+
+```json
+{"builder": {"cpuCount": 10, "memoryBytes": 34359738368}}
+```
 
 ```sh
 nix build .#release-env-apple-arm64 -o build/toolchain/apple-arm64.sh   # or linux-amd64
@@ -176,7 +185,9 @@ environment when it is sourced:
 
 - **apple-arm64:** Nix's clang with a static zlib.
 - **linux-amd64:** a static musl clang with compiler-rt and LLVM's
-  libunwind, and a static zlib.
+  libunwind, and a static zlib, as a cross compiler. It makes the
+  compiler and the Hackage cache of the Linux build, not the release
+  executable.
 - **Both:** lz4, llvm-ar and the wasm toolchain of Template Haskell, and
   Nix's CA certificates for Hackage.
 - **linux-amd64** also has Node.js: a build for another system runs its
@@ -185,15 +196,16 @@ environment when it is sourced:
 hsc2hs and happy are the other tools, and no GHC builds them: the
 compiler of `--full` does, from Hackage. hsc2hs 0.68.10 is built with the
 interpreted hsc2hs of the bootstrap, since packages under it need hsc2hs,
-and happy 2.1.7 with that hsc2hs.
+and happy 2.1.7 with that hsc2hs. The macOS release executable builds
+both again for linux-amd64, for the Linux build.
 
 ```sh
 scripts/release-builds.sh build/stage1/bin/aihc build/release
 ```
 
 does every step on a Mac, from the compiler of `nix build
-.#bootstrap-stage1`. These builds are not sandboxed: AIHC fetches their
-sources from Hackage.
+.#bootstrap-stage1`. The builds of steps 1 to 5 are not sandboxed: AIHC
+fetches their sources from Hackage.
 
 1. It builds the toolchains, and hsc2hs and happy. AIHC finds them through
    `AIHC_HSC2HS` and `AIHC_HAPPY`, scripts that set their data
@@ -204,14 +216,23 @@ sources from Hackage.
    `vendor/aihc` (the script must not run in the submodule itself).
 3. The executable of that build builds macOS once more. The output must be
    the same byte for byte.
-4. It builds Linux (`--target linux-amd64`) with that executable too.
-5. It runs the checks of AIHC's release workflow:
+4. That executable builds hsc2hs and happy for linux-amd64.
+5. It builds AIHC for linux-amd64 with a cross compiler. This compiler,
+   and the cache in which AIHC keeps each Hackage package and answer that
+   the build needed, are the inputs of step 6.
+6. On x86_64-linux, in the Nix sandbox and without the network, the
+   compiler of step 5 builds AIHC at `-O 2` (`aihc build --offline`), and
+   the executable of that build builds it once more. The two must be the
+   same byte for byte.
+7. It runs the checks of AIHC's release workflow:
    - no build path in the executables;
    - the macOS one loads only libraries of macOS and needs macOS 12;
    - the Linux one is static;
    - the macOS one builds and runs an example.
+8. Each executable must be the same byte for byte as the one of AIHC's
+   own release of the same version, from GitHub.
 
-Each build runs in an environment that has nothing of the host: `env -i`
+Each build on the Mac runs in an environment that has nothing of the host: `env -i`
 with `HOME`, the Nix paths of the dev shell, and the shell file of the
 target. The dev shell's compiler and linker flags (`NIX_CFLAGS_COMPILE`,
 `NIX_LDFLAGS`) would otherwise reach the release's clang.
