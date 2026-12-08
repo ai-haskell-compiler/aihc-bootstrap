@@ -10,6 +10,9 @@
 #   linux-amd64   A static musl clang with compiler-rt, LLVM's libunwind and
 #                 libc++, and a static zlib (releaseMuslClang of AIHC), as a
 #                 cross compiler on any host, and Node.js for the splices.
+#                 Its C libraries are other builds than those of AIHC's
+#                 release. Thus it makes only the inputs of the Linux
+#                 release executable, which nix/release-linux.nix builds.
 #
 # Both have the tools AIHC needs beside clang: lz4 and llvm-ar for embedded
 # core libraries, and the wasm toolchain that Template Haskell splices are
