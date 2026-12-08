@@ -90,9 +90,25 @@
   stage0 = stage "stage0" "" "";
   # The runner reads the core libraries of vendor/aihc, since it does not
   # carry them.
+  #
+  # The build directory of a package that is done is removed, once a
+  # minute: what the packages after it need is in the store of the run, and
+  # the build directories of all 136 packages at -O 1 are tens of
+  # gigabytes.
   stage1 =
     stage "stage1" "--full -O 1 --runner ${stage0}/bin/aihc"
-    ''export AIHC_CORE_LIBS_ROOT=$PWD/vendor/aihc'';
+    ''
+      export AIHC_CORE_LIBS_ROOT=$PWD/vendor/aihc
+      (
+        while sleep 60; do
+          awk -F '\t' '$2 == "done" {print $1}' $TMPDIR/out/results.tsv 2>/dev/null |
+            while read -r name; do
+              rm -rf "$TMPDIR/out/target-$name"
+            done
+        done
+      ) >/dev/null 2>&1 &
+      trap "kill $!" EXIT
+    '';
 in {
   inherit sources stage0 stage1;
 }
