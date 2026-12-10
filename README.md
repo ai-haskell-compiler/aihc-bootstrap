@@ -118,9 +118,9 @@ packages that are done. `scripts/bootstrap.py` does the work:
   earlier run in `bootstrap/timings.tsv`. It can be started and quit at
   any time; `--once` prints the state once instead.
 
-All of it is about 4.6 hours of processor time. With `--jobs 8` on an
-Apple M4 Pro the run takes 3.9 hours, the longest chain of packages that
-need each other, of which AIHC's own library and executable are 0.9.
+All of it is about 4.2 hours of processor time. With `--jobs 8` on an
+Apple M4 Pro the run takes 3.4 hours, the longest chain of packages that
+need each other, of which AIHC's own library and executable are 1.3.
 For AIHC 0.3.3, the compiler that came out was, byte for byte, the one
 that the released AIHC 0.3.3 builds from the same plan, and so was every
 file in the store on the way. Only the `.times` files of the build directories
