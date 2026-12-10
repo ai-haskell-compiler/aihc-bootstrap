@@ -31,6 +31,10 @@ readByteArray (MutableByteArray bytes) i = unsafeIOToST (pure (B.index bytes i) 
 writeByteArray :: MutableByteArray s -> Int -> Word8 -> ST s ()
 writeByteArray (MutableByteArray bytes) i byte = unsafeIOToST (bytesPoke bytes i byte)
 
+-- Sets count bytes from offset to the byte.
+setByteArray :: MutableByteArray s -> Int -> Int -> Word8 -> ST s ()
+setByteArray array offset count byte = mapM_ (\i -> writeByteArray array i byte) [offset .. offset + count - 1]
+
 indexByteArray :: ByteArray -> Int -> Word8
 indexByteArray (ByteArray bytes) i = B.index bytes i
 

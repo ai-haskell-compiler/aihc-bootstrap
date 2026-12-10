@@ -41,6 +41,9 @@ last bytes = toChar (B.last bytes)
 index :: ByteString -> Int -> Char
 index bytes n = toChar (B.index bytes n)
 
+indexMaybe :: ByteString -> Int -> Maybe Char
+indexMaybe bytes n = fmap toChar (B.indexMaybe bytes n)
+
 uncons :: ByteString -> Maybe (Char, ByteString)
 uncons bytes = fmap (\(byte, rest) -> (toChar byte, rest)) (B.uncons bytes)
 

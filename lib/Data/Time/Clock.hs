@@ -1,11 +1,27 @@
 module Data.Time.Clock where
 
--- A moment: nanoseconds since the start of 1970, in UTC. Upstream counts
--- days and picoseconds; this is enough to compare moments and to show
--- them as upstream does.
+import Data.Ratio (denominator, numerator, (%))
+import Data.Time.Calendar (Day (..), toGregorian)
 
-newtype UTCTime = UTCTime Integer
+-- A moment, as upstream has it: the day, and the time since its start.
+-- Here the time is in nanoseconds, not picoseconds.
+
+data UTCTime = UTCTime {utctDay :: Day, utctDayTime :: DiffTime}
   deriving (Eq, Ord)
+
+-- A length of time, in nanoseconds.
+newtype DiffTime = DiffTime Integer
+  deriving (Eq, Ord)
+
+-- The moment that many nanoseconds after the start of 1970.
+fromNanoseconds :: Integer -> UTCTime
+fromNanoseconds nanoseconds = case divMod nanoseconds 86400000000000 of
+  (days, rest) -> UTCTime (ModifiedJulianDay (days + 40587)) (DiffTime rest)
+
+-- The nanoseconds since the start of 1970.
+toNanoseconds :: UTCTime -> Integer
+toNanoseconds (UTCTime (ModifiedJulianDay day) (DiffTime nanoseconds)) =
+  (day - 40587) * 86400000000000 + nanoseconds
 
 -- 2026-11-11 13:15:00.123456789 UTC
 instance Show UTCTime where
@@ -14,11 +30,13 @@ instance Show UTCTime where
       show year ++ "-" ++ two month ++ "-" ++ two day ++ " " ++ two hour ++ ":" ++ two minute ++ ":" ++ two second
         ++ fraction nanoseconds
         ++ " UTC"
-    where
-      fraction nanoseconds =
-        if nanoseconds == 0
-          then ""
-          else '.' : reverse (dropWhile (== '0') (reverse (pad 9 (show nanoseconds))))
+
+-- The digits of the part of a second, after a point, or nothing.
+fraction :: Integer -> String
+fraction nanoseconds =
+  if nanoseconds == 0
+    then ""
+    else '.' : reverse (dropWhile (== '0') (reverse (pad 9 (show nanoseconds))))
 
 two :: Integer -> String
 two n = pad 2 (show n)
@@ -28,21 +46,10 @@ pad width digits = replicate (width - length digits) '0' ++ digits
 
 -- The year, month, day, hour, minute, second and nanoseconds of a moment.
 civil :: UTCTime -> (Integer, Integer, Integer, Integer, Integer, Integer, Integer)
-civil (UTCTime nanoseconds) =
-  let (seconds, fraction) = divMod nanoseconds 1000000000
-      (days, inDay) = divMod seconds 86400
-      -- Days to a date, in the calendar that repeats every 400 years
-      -- (Howard Hinnant's algorithm), with years that start in March.
-      shifted = days + 719468
-      era = div shifted 146097
-      dayOfEra = shifted - era * 146097
-      yearOfEra = div (dayOfEra - div dayOfEra 1460 + div dayOfEra 36524 - div dayOfEra 146096) 365
-      dayOfYear = dayOfEra - (365 * yearOfEra + div yearOfEra 4 - div yearOfEra 100)
-      shiftedMonth = div (5 * dayOfYear + 2) 153
-      day = dayOfYear - div (153 * shiftedMonth + 2) 5 + 1
-      month = if shiftedMonth < 10 then shiftedMonth + 3 else shiftedMonth - 9
-      year = yearOfEra + era * 400 + (if month <= 2 then 1 else 0)
-   in (year, month, day, div inDay 3600, mod (div inDay 60) 60, mod inDay 60, fraction)
+civil (UTCTime day (DiffTime nanoseconds)) =
+  let (year, month, dayOfMonth) = toGregorian day
+      (seconds, rest) = divMod nanoseconds 1000000000
+   in (year, toInteger month, toInteger dayOfMonth, div seconds 3600, mod (div seconds 60) 60, mod seconds 60, rest)
 
 -- A length of time, in nanoseconds. A number literal is seconds.
 newtype NominalDiffTime = NominalDiffTime Integer
@@ -57,8 +64,25 @@ instance Num NominalDiffTime where
   signum (NominalDiffTime a) = NominalDiffTime (signum a * 1000000000)
   fromInteger seconds = NominalDiffTime (seconds * 1000000000)
 
+instance Real NominalDiffTime where
+  toRational (NominalDiffTime a) = a % 1000000000
+
+instance Fractional NominalDiffTime where
+  (/) (NominalDiffTime a) (NominalDiffTime b) = NominalDiffTime (div (a * 1000000000) b)
+  fromRational r = NominalDiffTime (div (numerator r * 1000000000) (denominator r))
+
+instance RealFrac NominalDiffTime where
+  properFraction (NominalDiffTime a) = case quotRem a 1000000000 of
+    (seconds, rest) -> (fromInteger seconds, NominalDiffTime rest)
+
+-- The time now, on the clock of the wall.
+getCurrentTime :: IO UTCTime
+getCurrentTime = fmap (fromNanoseconds . toInteger) realNanoseconds
+
+foreign import prim "realNanoseconds" realNanoseconds :: IO Int
+
 diffUTCTime :: UTCTime -> UTCTime -> NominalDiffTime
-diffUTCTime (UTCTime a) (UTCTime b) = NominalDiffTime (a - b)
+diffUTCTime a b = NominalDiffTime (toNanoseconds a - toNanoseconds b)
 
 addUTCTime :: NominalDiffTime -> UTCTime -> UTCTime
-addUTCTime (NominalDiffTime d) (UTCTime t) = UTCTime (t + d)
+addUTCTime (NominalDiffTime d) t = fromNanoseconds (toNanoseconds t + d)

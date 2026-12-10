@@ -55,6 +55,17 @@ writeIntArray# :: MutableByteArray# s -> Int# -> Int# -> State# s -> State# s
 writeIntArray# array index element state = case runIO# (A.write array index element) state of
   (state', _) -> state'
 
+-- Sets count bytes from offset to the byte. AIHC sets whole Ints, so the
+-- offset and the count are multiples of 8, and each Int gets the byte in
+-- each of its 8 bytes.
+setByteArray# :: MutableByteArray# s -> Int# -> Int# -> Int# -> State# s -> State# s
+setByteArray# array offset count byte state =
+  case runIO# (mapM_ (\i -> A.write array i element) [offset `quot` 8 .. (offset + count) `quot` 8 - 1]) state of
+    (state', _) -> state'
+  where
+    repeated = sum [toInteger (byte `mod` 256) * 256 ^ k | k <- [0 .. 7 :: Int]]
+    element = fromInteger (if repeated >= 2 ^ (63 :: Int) then repeated - 2 ^ (64 :: Int) else repeated)
+
 unsafeFreezeByteArray# :: MutableByteArray# s -> State# s -> (State# s, ByteArray#)
 unsafeFreezeByteArray# array state = seq state (state, array)
 

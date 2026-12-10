@@ -10,6 +10,7 @@ import Control.DeepSeq (NFData)
 import Data.Group (Group (..))
 import Data.Map.Base (Map)
 import qualified Data.Map.Base as Map
+import Data.Monoid.Monus (Monus (..))
 import Data.Monoid.Null (MonoidNull)
 import qualified Data.Monoid.Null as Null
 import Data.Semigroup.Cancellative (Reductive (..))
@@ -120,6 +121,11 @@ filter f (MonoidMap m) = MonoidMap (Map.filter f m)
 filterWithKey :: (k -> v -> Bool) -> MonoidMap k v -> MonoidMap k v
 filterWithKey f (MonoidMap m) = MonoidMap (Map.filterWithKey f m)
 
+-- The keys that pass the test, and the others.
+partitionKeys :: (k -> Bool) -> MonoidMap k v -> (MonoidMap k v, MonoidMap k v)
+partitionKeys f (MonoidMap m) = case Map.partitionWithKey (\k _ -> f k) m of
+  (yes, no) -> (MonoidMap yes, MonoidMap no)
+
 -- The function is only applied to the values that are not mempty.
 map :: MonoidNull v2 => (v1 -> v2) -> MonoidMap k v1 -> MonoidMap k v2
 map f (MonoidMap m) = fromMap (Map.map f m)
@@ -145,6 +151,9 @@ append = unionWith (<>)
 
 minus :: (Ord k, MonoidNull v, Group v) => MonoidMap k v -> MonoidMap k v -> MonoidMap k v
 minus = unionWith (~~)
+
+monus :: (Ord k, MonoidNull v, Monus v) => MonoidMap k v -> MonoidMap k v -> MonoidMap k v
+monus = unionWith (<\>)
 
 -- Whether each value of the first map is a part of the value of the
 -- second at the same key, as monoidmap 0.2 says.

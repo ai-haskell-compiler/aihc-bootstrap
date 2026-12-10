@@ -44,12 +44,12 @@ $aihc/bin/aihc/compiler/th/src
 $aihc/bin/aihc/compiler/wasm/src
 $aihc/bin/aihc/hackage/disabled
 $aihc/bin/aihc/pretty-ui/disabled
-$aihc/tooling/aihc-package-plan/src
-$aihc/tooling/aihc-package-plan/src-not-embedded
+$aihc/bin/aihc/libs/package-plan/src
+$aihc/bin/aihc/libs/package-plan/src-not-embedded
 -OverloadedStrings
 $aihc/components/aihc-resolve/src
 $aihc/components/aihc-tc/src
-$aihc/tooling/aihc-hackage/src
+$aihc/bin/aihc/libs/hackage/src
 $aihc/../aihc-parser/src
 $aihc/../aihc-parser/src-instances/data
 $aihc/../aihc-parser/src-instances/generic

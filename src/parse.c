@@ -149,6 +149,15 @@ static int next_item(Parser *parser, Block *block)
                        ...
                in x */
         found = 0;
+    } else if (token_is(peek(parser), T_SPECIAL, ")")
+               || token_is(peek(parser), T_SPECIAL, "]")
+               || token_is(peek(parser), T_SPECIAL, ",")) {
+        /* Nor do these: they close a bracket that is around the block,
+           even in the column of its items:
+               f (\x -> do
+                 a
+                 ) */
+        found = 0;
     } else if (peek(parser)->kind == T_VARSYM
                && strcmp(peek(parser)->text, "-") != 0
                && strcmp(peek(parser)->text, "!") != 0) {

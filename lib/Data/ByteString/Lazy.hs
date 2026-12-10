@@ -15,6 +15,9 @@ fromChunks = B.concat
 toChunks :: ByteString -> [ByteString]
 toChunks bytes = if B.null bytes then [] else [bytes]
 
+foldrChunks :: (ByteString -> a -> a) -> a -> ByteString -> a
+foldrChunks f end bytes = foldr f end (toChunks bytes)
+
 length :: ByteString -> Int64
 length bytes = fromIntegral (B.length bytes)
 

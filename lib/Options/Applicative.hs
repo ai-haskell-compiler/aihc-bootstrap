@@ -11,6 +11,7 @@ module Options.Applicative where
 import System.Environment (getArgs)
 import System.Exit (ExitCode (..), exitFailure, exitSuccess)
 import System.IO (hPutStrLn, stderr)
+import Text.Read (Read, readMaybe)
 
 -- The outcome of running a parser on a list of arguments.
 data Result a
@@ -277,11 +278,24 @@ flag absent given (Mod longs shorts helpText _ _ _) = Parser [optionItem longs s
 switch :: Mod f Bool -> Parser Bool
 switch = flag False True
 
+-- The value if the flag is given; a failure if it is absent.
+flag' :: a -> Mod f a -> Parser a
+flag' given (Mod longs shorts helpText _ _ _) = Parser [optionItem longs shorts "" helpText] (\arguments ->
+  case takeFlag longs shorts arguments of
+    Nothing -> Failed ("Missing: " ++ optionNames longs shorts)
+    Just rest -> Parsed True (purePositional given) rest)
+
 -- How the text of an option becomes its value.
 newtype ReadM a = ReadM (String -> Either String a)
 
 eitherReader :: (String -> Either String a) -> ReadM a
 eitherReader = ReadM
+
+-- The value as Read reads it.
+auto :: Read a => ReadM a
+auto = ReadM (\text -> case readMaybe text of
+  Just a -> Right a
+  Nothing -> Left ("cannot parse value `" ++ text ++ "'"))
 
 option :: ReadM a -> Mod f a -> Parser a
 option (ReadM reader) (Mod longs shorts helpText meta def _) = Parser [optionItem longs shorts meta helpText] (\arguments ->
