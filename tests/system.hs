@@ -3,6 +3,7 @@ module Main where
 import Control.Exception (IOException, try)
 import Control.Monad (forM_)
 import Data.List (isSuffixOf, sort)
+import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
 import System.Directory
 import System.Exit (ExitCode (..))
 import System.FilePath
@@ -53,6 +54,24 @@ main = do
   print =<< failsWith (removeDirectory (root </> "a"))
   removeDirectory (root </> "e")
   print . sort =<< listDirectory root
+
+  -- Permissions, times and links, as AIHC's build cache uses them.
+  writeFile (root </> "blob") "contents\n"
+  permissions <- getPermissions (root </> "blob")
+  setPermissions (root </> "blob") (setOwnerWritable False permissions)
+  print =<< failsWith (writeFile (root </> "blob") "other\n")
+  setPermissions (root </> "blob") (setOwnerWritable True permissions)
+  writeFile (root </> "blob") "other\n"
+  putStr =<< readFile (root </> "blob")
+  let moment = posixSecondsToUTCTime 1794402900
+  setModificationTime (root </> "blob") moment
+  print . (== moment) =<< getModificationTime (root </> "blob")
+  print =<< failsWith (setModificationTime (root </> "missing") moment)
+  _ <- readProcess "ln" ["-s", "blob", root </> "link"] ""
+  print =<< mapM (pathIsSymbolicLink . (root </>)) ["blob", "link", "a"]
+  removeFile (root </> "link")
+  removeFile (root </> "blob")
+  print . map takeFileName =<< findExecutablesInDirectories [root </> "a", "/bin"] "sh"
 
   -- Paths.
   canonical <- canonicalizePath root

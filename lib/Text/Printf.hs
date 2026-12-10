@@ -20,10 +20,15 @@ instance PrintfArg Integer where
 instance PrintfArg Char where
   formatArg = UChar
 
+instance IsChar c => PrintfArg [c] where
+  formatArg s = UString (map toChar s)
+
 class IsChar c where
+  toChar :: c -> Char
   fromChar :: Char -> c
 
 instance IsChar Char where
+  toChar c = c
   fromChar c = c
 
 class PrintfType r where

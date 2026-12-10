@@ -42,3 +42,5 @@ main = do
   stringBack <- readFile "build/test-string.txt"
   print (lines stringBack)
   BS8.putStrLn "bytes to stdout"
+  print (BS.indexMaybe "abc" 1, BS.indexMaybe "abc" 3, BS.indexMaybe "abc" (-1), BS8.indexMaybe "abc" 2, BS8.indexMaybe "" 0)
+  print (BL.foldrChunks (\c n -> BS.length c + n) 0 (BL.fromChunks ["ab", "", "cd"]), BS.concat (BL.foldrChunks (:) [] (BL.fromChunks ["ab", "", "cd"])))

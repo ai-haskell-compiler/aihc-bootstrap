@@ -28,3 +28,8 @@ main = do
   putStrLn (hex (SHA256.finalize (SHA256.updates SHA256.init [BC.pack "a", B.empty, BC.pack "bc"])))
   putStrLn (hex (SHA256.finalize (SHA256.update (SHA256.update SHA256.init (BC.pack "ab")) (BC.pack "c"))))
   print (B.length (SHA256.hash (BC.pack "x")), SHA256.finalize SHA256.init == SHA256.hash B.empty)
+  -- HMAC: test cases 1, 2 and 6 of RFC 4231. The key of case 6 is longer
+  -- than a block.
+  putStrLn (hex (SHA256.hmac (B.replicate 20 0x0b) (BC.pack "Hi There")))
+  putStrLn (hex (SHA256.hmac (BC.pack "Jefe") (BC.pack "what do ya want for nothing?")))
+  putStrLn (hex (SHA256.hmac (B.replicate 131 0xaa) (BC.pack "Test Using Larger Than Block-Size Key - Hash Key First")))

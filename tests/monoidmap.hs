@@ -71,3 +71,9 @@ main = do
   print [(k, shown v) | (k, v) <- MonoidMap.toList nested]
   print [(k, shown v) | (k, v) <- MonoidMap.toList (nested `MonoidMap.minus` MonoidMap.singleton 2 (count "c"))]
   putStrLn (shown (MonoidMap.get 1 nested `MonoidMap.minus` MonoidMap.get 2 nested))
+  -- monus takes away what each set has in common with the other map's.
+  let sets = MonoidMap.fromList [(1 :: Int, Set.fromList "abc"), (2, Set.fromList "d"), (3, Set.fromList "ef")]
+      removed = MonoidMap.fromList [(1, Set.fromList "bx"), (2, Set.fromList "d"), (4, Set.fromList "g")]
+  print [(k, Set.toList v) | (k, v) <- MonoidMap.toList (sets `MonoidMap.monus` removed)]
+  let (odd', even') = MonoidMap.partitionKeys odd sets
+  print ([(k, Set.toList v) | (k, v) <- MonoidMap.toList odd'], [(k, Set.toList v) | (k, v) <- MonoidMap.toList even'])
