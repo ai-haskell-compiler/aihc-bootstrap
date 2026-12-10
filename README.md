@@ -95,7 +95,7 @@ interpreter: it fetches the sources itself, keeps everything in
 packages that are done. `scripts/bootstrap.py` does the work:
 
 - The packages are those of the plan that `scripts/plan.py` makes: AIHC's
-  executable with every optional feature off, 56 packages. Nothing
+  executable with every optional feature off, 54 packages. Nothing
   compiled makes it, and none is committed. The script reads the `.cabal`
   files of `vendor/aihc` and of Hackage (from AIHC's mirror,
   hackage.aihc.app) and chooses as AIHC's own planner does: newest
@@ -146,7 +146,7 @@ AIHC_CORE_LIBS_ROOT=$PWD/vendor/aihc \
 `AIHC_CORE_LIBS_ROOT` tells the runner where the sources of AIHC's core
 libraries are, since that compiler does not carry them.
 
-- `--full` builds AIHC's executable with no feature turned off, 136
+- `--full` builds AIHC's executable with no feature turned off, 132
   packages, from the plan that `scripts/plan.py --full` makes.
 - `-O LEVEL` sets the optimisation level of every package.
 - Template Haskell splices run as native code
@@ -325,8 +325,8 @@ A test that imports modules of its own keeps them in `tests/lib`, which
 A test of a package that GHC does not ship says at its top how its expected
 output was made. `tests/megaparsec.hs` and `tests/prettyprinter.hs` run
 against the source of those packages;
-`tests/monoidmap.hs`, `tests/async.hs` and `tests/vectors.hs` were checked
-by hand, and `tests/sha256.hs` against `shasum`.
+`tests/monoidmap.hs`, `tests/async.hs`, `tests/vectors.hs` and
+`tests/ccall.hs` were checked by hand, and `tests/sha256.hs` against `shasum`.
 
 ## Licence
 

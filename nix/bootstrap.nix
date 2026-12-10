@@ -93,7 +93,7 @@
   #
   # The build directory of a package that is done is removed, once a
   # minute: what the packages after it need is in the store of the run, and
-  # the build directories of all 136 packages at -O 1 are tens of
+  # the build directories of all 132 packages at -O 1 are tens of
   # gigabytes.
   stage1 =
     stage "stage1" "--full -O 1 --runner ${stage0}/bin/aihc"
