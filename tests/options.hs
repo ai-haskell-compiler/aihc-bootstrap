@@ -52,7 +52,18 @@ describe (Build (Settings input verbose includes output level fast)) =
   "build " ++ input ++ " verbose=" ++ showBool verbose ++ " includes=" ++ joinItems includes
     ++ " output=" ++ showMaybe output ++ " level=" ++ showLevel level ++ " fast=" ++ showBool fast
 
+-- A number read with auto, or a flag that must be given.
+jobs :: Parser (Maybe Int)
+jobs = (Just <$> option auto (long "jobs" <> metavar "N")) <|> flag' Nothing (short 'w' <> help "No jobs")
+
+parseJobs :: [String] -> String
+parseJobs arguments = case execParserPure defaultPrefs (info jobs fullDesc) arguments of
+  Success found -> show found
+  Failure _ -> "failure"
+  CompletionInvoked _ -> "completion"
+
 main :: IO ()
 main = do
+  mapM_ (putStrLn . parseJobs) [["--jobs", "4"], ["-w"], [], ["--jobs", "x"]]
   result <- execParser (info (commands <**> helper) (fullDesc <> header "a test"))
   putStrLn (describe result)

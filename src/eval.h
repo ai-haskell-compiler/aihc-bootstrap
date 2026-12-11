@@ -431,6 +431,11 @@ Value *builtin_temporaryFile(Value **arguments);
 Value *builtin_runProcess(Value **arguments);
 Value *builtin_sleepMicroseconds(Value **arguments);
 Value *builtin_monotonicNanoseconds(Value **arguments);
+Value *builtin_realNanoseconds(Value **arguments);
+Value *builtin_isSymbolicLink(Value **arguments);
+Value *builtin_fileMode(Value **arguments);
+Value *builtin_setFileMode(Value **arguments);
+Value *builtin_setFileModified(Value **arguments);
 
 /* survey.c */
 void run_survey(const char *file);

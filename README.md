@@ -95,7 +95,7 @@ interpreter: it fetches the sources itself, keeps everything in
 packages that are done. `scripts/bootstrap.py` does the work:
 
 - The packages are those of the plan that `scripts/plan.py` makes: AIHC's
-  executable with every optional feature off, 56 packages. Nothing
+  executable with every optional feature off, 54 packages. Nothing
   compiled makes it, and none is committed. The script reads the `.cabal`
   files of `vendor/aihc` and of Hackage (from AIHC's mirror,
   hackage.aihc.app) and chooses as AIHC's own planner does: newest
@@ -118,9 +118,9 @@ packages that are done. `scripts/bootstrap.py` does the work:
   earlier run in `bootstrap/timings.tsv`. It can be started and quit at
   any time; `--once` prints the state once instead.
 
-All of it is about 4.6 hours of processor time. With `--jobs 8` on an
-Apple M4 Pro the run takes 3.9 hours, the longest chain of packages that
-need each other, of which AIHC's own library and executable are 0.9.
+All of it is about 4.2 hours of processor time. With `--jobs 8` on an
+Apple M4 Pro the run takes 3.4 hours, the longest chain of packages that
+need each other, of which AIHC's own library and executable are 1.3.
 For AIHC 0.3.3, the compiler that came out was, byte for byte, the one
 that the released AIHC 0.3.3 builds from the same plan, and so was every
 file in the store on the way. Only the `.times` files of the build directories
@@ -146,7 +146,7 @@ AIHC_CORE_LIBS_ROOT=$PWD/vendor/aihc \
 `AIHC_CORE_LIBS_ROOT` tells the runner where the sources of AIHC's core
 libraries are, since that compiler does not carry them.
 
-- `--full` builds AIHC's executable with no feature turned off, 136
+- `--full` builds AIHC's executable with no feature turned off, 132
   packages, from the plan that `scripts/plan.py --full` makes.
 - `-O LEVEL` sets the optimisation level of every package.
 - Template Haskell splices run as native code
@@ -193,11 +193,15 @@ environment when it is sourced:
 - **linux-amd64** also has Node.js: a build for another system runs its
   splices in AIHC's WebAssembly engine.
 
-hsc2hs and happy are the other tools, and no GHC builds them: the
-compiler of `--full` does, from Hackage. hsc2hs 0.68.10 is built with the
-interpreted hsc2hs of the bootstrap, since packages under it need hsc2hs,
-and happy 2.1.7 with that hsc2hs. The macOS release executable builds
-both again for linux-amd64, for the Linux build.
+hsc2hs is the other tool, and no GHC builds it: the compiler of `--full`
+does, from Hackage. hsc2hs 0.68.10 is built with the interpreted hsc2hs of
+the bootstrap, since packages under it need hsc2hs. The macOS release
+executable builds it again for linux-amd64, for the Linux build. No
+package of the release has a grammar for happy (only pretty-show, which
+AIHC's tests need, does), so there is no happy: `AIHC_HAPPY` is
+`scripts/missing-tool.sh`, which stops a build that wants one. AIHC 0.3.6
+cannot build happy-lib 2.1.7, whose sublibraries import a module that
+another of them reexports.
 
 ```sh
 scripts/release-builds.sh build/stage1/bin/aihc build/release
@@ -207,16 +211,15 @@ does every step on a Mac, from the compiler of `nix build
 .#bootstrap-stage1`. The builds of steps 1 to 5 are not sandboxed: AIHC
 fetches their sources from Hackage.
 
-1. It builds the toolchains, and hsc2hs and happy. AIHC finds them through
-   `AIHC_HSC2HS` and `AIHC_HAPPY`, scripts that set their data
-   directories (`hsc2hs_datadir`, and `happy_lib_datadir` for the
-   templates of happy-lib).
+1. It builds the toolchains, and hsc2hs. AIHC finds it through
+   `AIHC_HSC2HS`, a script that sets its data directory
+   (`hsc2hs_datadir`).
 2. It builds AIHC at `-O 2` for apple-arm64 with AIHC's own
    `scripts/self-compile-stage.sh --embed-core-libs`, in a copy of
    `vendor/aihc` (the script must not run in the submodule itself).
 3. The executable of that build builds macOS once more. The output must be
    the same byte for byte.
-4. That executable builds hsc2hs and happy for linux-amd64.
+4. That executable builds hsc2hs for linux-amd64.
 5. It builds AIHC for linux-amd64 with a cross compiler. This compiler,
    and the cache in which AIHC keeps each Hackage package and answer that
    the build needed, are the inputs of step 6.
@@ -236,6 +239,9 @@ Each build on the Mac runs in an environment that has nothing of the host: `env 
 with `HOME`, the Nix paths of the dev shell, and the shell file of the
 target. The dev shell's compiler and linker flags (`NIX_CFLAGS_COMPILE`,
 `NIX_LDFLAGS`) would otherwise reach the release's clang.
+`XDG_CONFIG_HOME` is an empty directory of the output, so that the
+settings of the user's build cache (`~/.config/aihc/cache.toml`), such as
+a remote store, take no part.
 
 ```sh
 nix run .#package-release -- --out build/dist \
@@ -325,8 +331,8 @@ A test that imports modules of its own keeps them in `tests/lib`, which
 A test of a package that GHC does not ship says at its top how its expected
 output was made. `tests/megaparsec.hs` and `tests/prettyprinter.hs` run
 against the source of those packages;
-`tests/monoidmap.hs`, `tests/async.hs` and `tests/vectors.hs` were checked
-by hand, and `tests/sha256.hs` against `shasum`.
+`tests/monoidmap.hs`, `tests/async.hs`, `tests/vectors.hs` and
+`tests/ccall.hs` were checked by hand, and `tests/sha256.hs` against `shasum`.
 
 ## Licence
 

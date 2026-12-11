@@ -12,7 +12,7 @@ import Data.Array.Base (STUArray (..), UArray (..))
 import Data.Array.Unboxed (Array, elems, listArray)
 import Data.STRef (newSTRef, readSTRef, writeSTRef)
 import GHC.Arr qualified as Arr
-import GHC.Exts (Int (..), indexArray#, indexIntArray#, newByteArray#, readIntArray#, unsafeFreezeByteArray#, writeIntArray#, (*#))
+import GHC.Exts (Int (..), indexArray#, indexIntArray#, newByteArray#, readIntArray#, setByteArray#, unsafeFreezeByteArray#, writeIntArray#, (*#))
 import GHC.ST (ST (..))
 
 boxedAt :: Array Int e -> Int -> e
@@ -31,6 +31,16 @@ newInts size value = do
     (# state', bytes #) -> (# state', STUArray 0 (count - 1) count bytes #)
   forUpTo count (\index -> writeInt array index value)
   pure array
+
+-- Sets each byte of an array of integers to the same value, as
+-- Aihc.Lir.Flat does to start an array at 0 or -1.
+fillBytes :: STUArray s Int Int -> Int -> ST s ()
+fillBytes (STUArray _ _ (I# count#) bytes) (I# byte#) =
+  ST $ \state -> case setByteArray# bytes 0# (count# *# 8#) byte# state of
+    state' -> (# state', () #)
+
+filled :: Int -> [Int]
+filled byte = elems (runST (newInts 3 7 >>= \array -> fillBytes array byte >> freezeInts array))
 
 readInt :: STUArray s Int Int -> Int -> ST s Int
 readInt (STUArray _ _ size bytes) index@(I# index#) =
@@ -82,3 +92,4 @@ main = do
   let table = listArray (0, 3) [7, 8, 9, 10] :: UArray Int Int
   print (table ! 2, elems table)
   print (I# 41# + 1, case 5 of I# n -> I# (n *# 2#))
+  print (filled 0, filled 255, filled 1, filled 128)

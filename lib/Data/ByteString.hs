@@ -45,6 +45,9 @@ foreign import prim "bytesLength" length :: ByteString -> Int
 
 foreign import prim "bytesIndex" index :: ByteString -> Int -> Word8
 
+indexMaybe :: ByteString -> Int -> Maybe Word8
+indexMaybe bytes n = if n >= 0 && n < length bytes then Just (index bytes n) else Nothing
+
 foreign import prim "bytesConcat" concat :: [ByteString] -> ByteString
 
 -- So many bytes from an offset, as far as they exist.
@@ -271,6 +274,13 @@ hGetLine :: Handle -> IO ByteString
 hGetLine (Handle descriptor) = handleRead descriptor True >>= \found -> case found of
   Just bytes -> pure bytes
   Nothing -> throwIO (IOError "end of file")
+
+-- Only the remote store of AIHC's build cache reads with it, and the
+-- bootstrap has none.
+hGet :: Handle -> Int -> IO ByteString
+hGet _ _ = interpreterTodo "Data.ByteString.hGet"
+
+foreign import prim "interpreterTodo" interpreterTodo :: String -> a
 
 getContents :: IO ByteString
 getContents = hGetContents (Handle 0)

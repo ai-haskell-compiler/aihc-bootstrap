@@ -18,6 +18,12 @@ first
 True
 True
 ["a","one.txt"]
+True
+other
+True
+True
+[False,True,False]
+["sh"]
 (True,"aihc-bootstrap-test-system")
 "a/b"
 True

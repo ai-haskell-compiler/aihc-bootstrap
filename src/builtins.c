@@ -294,6 +294,16 @@ static Value *builtin_cast(Value **arguments)
     return result;
 }
 
+/* aihc_clone_file :: CString -> CString -> IO CInt
+   AIHC's C function that makes a copy-on-write clone of a file. The
+   interpreter does as that function does where it cannot clone: it answers
+   1, and AIHC copies the file instead. */
+static Value *builtin_aihc_clone_file(Value **arguments)
+{
+    (void)arguments;
+    return make_io_result(make_int(1));
+}
+
 static const Builtin builtins[] = {
     { "getArgs", 1, builtin_getArgs },
     { "lookupEnv", 2, builtin_lookupEnv },
@@ -359,6 +369,12 @@ static const Builtin builtins[] = {
     { "runProcess", 9, builtin_runProcess },
     { "sleepMicroseconds", 2, builtin_sleepMicroseconds },
     { "monotonicNanoseconds", 1, builtin_monotonicNanoseconds },
+    { "realNanoseconds", 1, builtin_realNanoseconds },
+    { "isSymbolicLink", 2, builtin_isSymbolicLink },
+    { "fileMode", 2, builtin_fileMode },
+    { "setFileMode", 3, builtin_setFileMode },
+    { "setFileModified", 3, builtin_setFileModified },
+    { "aihc_clone_file", 3, builtin_aihc_clone_file },
     { "deepForce", 2, builtin_deepForce },
     { "dataFields", 2, builtin_dataFields },
     { "dataRebuild", 3, builtin_dataRebuild },

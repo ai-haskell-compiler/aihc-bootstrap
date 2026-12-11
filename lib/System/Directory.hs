@@ -5,8 +5,9 @@ module System.Directory where
 
 import Control.Exception (IOException (..), throwIO)
 import Control.Monad (filterM, unless, when)
+import Data.Bits (complement, (.&.), (.|.))
 import qualified Data.ByteString as B
-import Data.Time.Clock (UTCTime (..))
+import Data.Time.Clock (UTCTime, fromNanoseconds, toNanoseconds)
 import System.Environment (lookupEnv)
 import System.FilePath
 
@@ -38,7 +39,31 @@ getModificationTime :: FilePath -> IO UTCTime
 getModificationTime path = fileModified path >>= \nanoseconds ->
   if nanoseconds < 0
     then failed "cannot find when the file was changed" path
-    else pure (UTCTime (toInteger nanoseconds))
+    else pure (fromNanoseconds (toInteger nanoseconds))
+
+setModificationTime :: FilePath -> UTCTime -> IO ()
+setModificationTime path time = setFileModified path (fromInteger (toNanoseconds time)) >>= \ok ->
+  unless ok (failed "cannot set when the file was changed" path)
+
+pathIsSymbolicLink :: FilePath -> IO Bool
+pathIsSymbolicLink = isSymbolicLink
+
+-- The permission bits of a file. Of upstream's interface, AIHC only makes
+-- a file read-only or writable for its owner.
+newtype Permissions = Permissions Int
+  deriving (Eq, Show)
+
+getPermissions :: FilePath -> IO Permissions
+getPermissions path = fileMode path >>= \mode ->
+  if mode < 0 then failed "cannot find the permissions of the file" path else pure (Permissions mode)
+
+setPermissions :: FilePath -> Permissions -> IO ()
+setPermissions path (Permissions mode) = setFileMode path mode >>= \ok ->
+  unless ok (failed "cannot set the permissions of the file" path)
+
+setOwnerWritable :: Bool -> Permissions -> Permissions
+setOwnerWritable writable (Permissions mode) =
+  Permissions (if writable then mode .|. 128 else mode .&. complement 128)
 
 -- The names in the directory, without "." and "..", in no particular order.
 listDirectory :: FilePath -> IO [FilePath]
@@ -149,6 +174,11 @@ findExecutable name = do
     [] -> Nothing
     first : _ -> Just first)
 
+-- Each directory of the list that has the program, in order.
+findExecutablesInDirectories :: [FilePath] -> String -> IO [FilePath]
+findExecutablesInDirectories directories name =
+  filterM isExecutableFile [directory </> name | directory <- directories]
+
 isExecutableFile :: FilePath -> IO Bool
 isExecutableFile path = do
   file <- doesFileExist path
@@ -157,6 +187,14 @@ isExecutableFile path = do
 foreign import prim "pathKind" pathKind :: String -> IO Int
 
 foreign import prim "fileSize" fileSize :: String -> IO Int
+
+foreign import prim "isSymbolicLink" isSymbolicLink :: String -> IO Bool
+
+foreign import prim "fileMode" fileMode :: String -> IO Int
+
+foreign import prim "setFileMode" setFileMode :: String -> Int -> IO Bool
+
+foreign import prim "setFileModified" setFileModified :: String -> Int -> IO Bool
 
 foreign import prim "isExecutable" isExecutable :: String -> IO Bool
 

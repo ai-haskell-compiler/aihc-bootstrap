@@ -54,10 +54,12 @@ import sys
 import time
 
 FULL = '--full' in sys.argv
-# The flags of the plan. zlib is told, as AIHC's cabal.project tells it,
-# not to look for its C library with pkg-config.
-CONSTRAINTS = (['--constraint', 'zlib -pkg-config'] if FULL else
-               ['--constraint', 'aihc -hackage', '--constraint', 'aihc -pretty-ui'])
+# The flags of the plan. As AIHC's cabal.project tells them, zlib does not
+# look for its C library with pkg-config, and aihc does not embed the
+# sources of the core libraries, whose C file only a release has.
+CONSTRAINTS = ['--constraint', 'aihc -embed-core-libs'] + (
+    ['--constraint', 'zlib -pkg-config'] if FULL else
+    ['--constraint', 'aihc -hackage', '--constraint', 'aihc -pretty-ui'])
 # Every splice runs as native code, not in the WebAssembly sandbox: an AIHC
 # without Hackage support cannot build the sandbox's image, which looks for
 # its packages nowhere else. The native program of a package's splices looks

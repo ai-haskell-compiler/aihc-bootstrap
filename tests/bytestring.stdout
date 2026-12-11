@@ -18,3 +18,5 @@
 (True,True)
 ["line one","line two","line three"]
 bytes to stdout
+(Just 98,Nothing,Nothing,Just 'c',Nothing)
+(4,"abcd")

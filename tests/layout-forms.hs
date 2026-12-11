@@ -24,6 +24,14 @@ pairs text = let
         (left, _ : right) -> (left, right)
     in [this]
 
+-- A closing parenthesis in the column of the statements of the do block
+-- that it is around.
+both :: Int -> IO ()
+both n = mapM_ (\m -> do
+  print m
+  print (m * 2)
+  ) [n, n + 1]
+
 describe :: View Int -> String
 describe Empty = "empty"
 describe (a :< b) = show a ++ " then " ++ show b
@@ -37,3 +45,4 @@ main = do
   print (map isSymbol "!#a")
   print (pairs "x=1")
   print (pairs "y")
+  both 5

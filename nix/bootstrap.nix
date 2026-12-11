@@ -38,7 +38,7 @@
   # The hash of the sources. AIHC's mirror of Hackage answers for Hackage
   # as it is now, so a new release there changes the plans: Nix then
   # reports the new hash, which goes here.
-  sourcesHash = "sha256-UpggITSsc8LBhCX3sfZ46E/4sNXE4Cyp55sVSpq9KNY=";
+  sourcesHash = "sha256-5rkmxLhPZcIyNUVp/WXYyQvlUw/rX9iMpLe0bVZCD10=";
 
   # A fixed-output derivation is fetched again only when its name or hash
   # changes. Its name carries the hash of the files that make the plans,
@@ -93,7 +93,7 @@
   #
   # The build directory of a package that is done is removed, once a
   # minute: what the packages after it need is in the store of the run, and
-  # the build directories of all 136 packages at -O 1 are tens of
+  # the build directories of all 132 packages at -O 1 are tens of
   # gigabytes.
   stage1 =
     stage "stage1" "--full -O 1 --runner ${stage0}/bin/aihc"

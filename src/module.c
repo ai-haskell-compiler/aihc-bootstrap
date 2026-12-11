@@ -821,23 +821,34 @@ static void add_import_declaration(Module *module, int start, int end)
     }
 }
 
-/* foreign import prim "name" variable :: type */
+/* foreign import prim "name" variable :: type
+   foreign import ccall [safe | unsafe] "name" variable :: type
+
+   Either way the variable is the builtin of that name: a C function of a
+   package is one of the builtins too. */
 static void add_foreign_declaration(Module *module, int start, int end)
 {
     const Token *tokens = module->tokens;
     Global *global;
+    int i = start + 3;
 
-    if (end - start < 6
+    if (end - start >= 3 && token_is(&tokens[start + 2], T_VARID, "ccall")
+        && (token_is(&tokens[i], T_VARID, "safe")
+            || token_is(&tokens[i], T_VARID, "unsafe"))) {
+        i++;
+    }
+    if (end - i < 3
         || !token_is(&tokens[start + 1], T_RESERVED, "import")
-        || !token_is(&tokens[start + 2], T_VARID, "prim")
-        || tokens[start + 3].kind != T_STRING
-        || tokens[start + 4].kind != T_VARID
-        || !token_is(&tokens[start + 5], T_RESERVED, "::")) {
+        || !(token_is(&tokens[start + 2], T_VARID, "prim")
+             || token_is(&tokens[start + 2], T_VARID, "ccall"))
+        || tokens[i].kind != T_STRING
+        || tokens[i + 1].kind != T_VARID
+        || !token_is(&tokens[i + 2], T_RESERVED, "::")) {
         TODO_AT(&tokens[start], "foreign declaration other than import prim");
     }
-    global = find_or_add_variable(module, tokens[start + 4].text)->global;
-    global->builtin = tokens[start + 3].text;
-    global->signature_start = start + 6;
+    global = find_or_add_variable(module, tokens[i + 1].text)->global;
+    global->builtin = tokens[i].text;
+    global->signature_start = i + 3;
     global->signature_end = end;
 }
 

@@ -1,1 +1,5 @@
+Just 4
+Nothing
+failure
+failure
 build in.hs verbose=yes includes=a;b; output=out level=high fast=yes

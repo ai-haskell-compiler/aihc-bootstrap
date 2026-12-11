@@ -252,6 +252,18 @@ Value *builtin_monotonicNanoseconds(Value **arguments)
         make_int((long)now.tv_sec * 1000000000l + (long)now.tv_nsec));
 }
 
+/* realNanoseconds :: IO Int
+   The time since the start of 1970, in UTC, on the clock of the wall. */
+Value *builtin_realNanoseconds(Value **arguments)
+{
+    struct timespec now;
+
+    (void)arguments;
+    clock_gettime(CLOCK_REALTIME, &now);
+    return make_io_result(
+        make_int((long)now.tv_sec * 1000000000l + (long)now.tv_nsec));
+}
+
 /* processId :: IO Int
    A number that no other running program has: for the names of temporary
    files. */
@@ -302,6 +314,53 @@ Value *builtin_fileModified(Value **arguments)
 #endif
     return make_io_result(
         make_int((long)status.st_mtime * 1000000000l + nanoseconds));
+}
+
+/* isSymbolicLink :: String -> IO Bool
+   Whether the path itself is a symbolic link, not what it points to. */
+Value *builtin_isSymbolicLink(Value **arguments)
+{
+    struct stat status;
+
+    return make_io_result(make_bool(
+        lstat(c_string(arguments[0], NULL), &status) == 0
+        && S_ISLNK(status.st_mode)));
+}
+
+/* fileMode :: String -> IO Int
+   The permission bits of the file, or -1 if it is not there. */
+Value *builtin_fileMode(Value **arguments)
+{
+    struct stat status;
+
+    if (stat(c_string(arguments[0], NULL), &status) != 0) {
+        return make_io_result(make_int(-1));
+    }
+    return make_io_result(make_int((long)(status.st_mode & 07777)));
+}
+
+/* setFileMode :: String -> Int -> IO Bool */
+Value *builtin_setFileMode(Value **arguments)
+{
+    return make_io_result(make_bool(
+        chmod(c_string(arguments[0], NULL),
+              (mode_t)force(arguments[1])->a.number) == 0));
+}
+
+/* setFileModified :: String -> Int -> IO Bool
+   Sets when the file was last changed, in nanoseconds since 1970. When it
+   was last read stays as it is. */
+Value *builtin_setFileModified(Value **arguments)
+{
+    long nanoseconds = force(arguments[1])->a.number;
+    struct timespec times[2];
+
+    times[0].tv_sec = 0;
+    times[0].tv_nsec = UTIME_OMIT;
+    times[1].tv_sec = (time_t)(nanoseconds / 1000000000l);
+    times[1].tv_nsec = nanoseconds % 1000000000l;
+    return make_io_result(make_bool(
+        utimensat(AT_FDCWD, c_string(arguments[0], NULL), times, 0) == 0));
 }
 
 /* ---- A large stack ---- */
