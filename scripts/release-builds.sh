@@ -191,8 +191,11 @@ fi
 echo "The checks passed."
 
 # Each executable must be the same byte for byte as the one of AIHC's own
-# release of the same version. The .gz files can be different, since a
-# gzip can compress the same file to other bytes.
+# release of the same version. The .gz files are then the same too: AIHC's
+# release workflow runs gzip -9 -n with the GNU gzip of its pinned nixpkgs,
+# which stores no name or time, and scripts/package-release.sh does the
+# same (the .gz files of 0.3.6 were the same byte for byte). Only another
+# gzip, such as that of macOS, can compress the same file to other bytes.
 version=$(sed -n 's/^version: *//p' vendor/aihc/bin/aihc/aihc.cabal)
 status=0
 for pair in apple-arm64:macos-a linux-amd64:linux; do
