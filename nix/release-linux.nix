@@ -15,7 +15,7 @@
 #   cache          the cache of aihc (XDG_CACHE_HOME) from that
 #                  cross-compile, with each Hackage package and answer that
 #                  the build needs
-#   hsc2hs, happy  directories with bin/ and the data directory of each
+#   hsc2hs         a directory with bin/ and the data directory of the
 #                  tool, for linux-amd64, built by the bootstrap
 #
 # and builds this file:
@@ -70,8 +70,9 @@
   '';
 
   # The inputs of AIHC's release-compile-stage on Linux, in its order, but
-  # without the preprocessors of nixpkgs: GHC builds those. hsc2hs and happy
-  # come from INPUTS, and no other preprocessor is needed.
+  # without the preprocessors of nixpkgs: GHC builds those. hsc2hs comes
+  # from INPUTS, and no other preprocessor is needed. No package of the
+  # build has a grammar for happy: only a dependency of AIHC's tests does.
   tools = [
     releaseMuslClang
     pkgs.bash
@@ -106,18 +107,14 @@
       export AIHC_WASM_CLANG=${pkgs.llvmPackages.clang-unwrapped}/bin/clang
       export AIHC_WASM_SYSROOT=${wasiSysroot}
 
-      # hsc2hs and happy read their templates from their data directories.
+      # hsc2hs reads its template from its data directory.
       mkdir $TMPDIR/tools
       cat >$TMPDIR/tools/hsc2hs <<EOF
       #!${pkgs.runtimeShell}
       hsc2hs_datadir=${given}/hsc2hs/data exec ${given}/hsc2hs/bin/hsc2hs "\$@"
       EOF
-      cat >$TMPDIR/tools/happy <<EOF
-      #!${pkgs.runtimeShell}
-      happy_lib_datadir=${given}/happy/data exec ${given}/happy/bin/happy "\$@"
-      EOF
-      chmod +x $TMPDIR/tools/hsc2hs $TMPDIR/tools/happy
-      export AIHC_HSC2HS=$TMPDIR/tools/hsc2hs AIHC_HAPPY=$TMPDIR/tools/happy
+      chmod +x $TMPDIR/tools/hsc2hs
+      export AIHC_HSC2HS=$TMPDIR/tools/hsc2hs AIHC_HAPPY=${../scripts/missing-tool.sh}
 
       # self-compile-stage.sh writes into its checkout, and aihc into its
       # cache.

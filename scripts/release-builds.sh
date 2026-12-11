@@ -5,12 +5,11 @@
 #
 # STAGE1 is the aihc of `nix build .#bootstrap-stage1` (bin/aihc). In OUT:
 #
-# 1. hsc2hs and happy, built from Hackage by STAGE1 (tools/).
+# 1. hsc2hs, built from Hackage by STAGE1 (tools/).
 # 2. AIHC at -O 2 for apple-arm64, built by STAGE1 (aihc-macos-a).
 # 3. The same, built by that executable (aihc-macos-b). The two must be the
 #    same byte for byte.
-# 4. hsc2hs and happy for linux-amd64, built by aihc-macos-a
-#    (tools-linux/).
+# 4. hsc2hs for linux-amd64, built by aihc-macos-a (tools-linux/).
 # 5. AIHC for linux-amd64, built by aihc-macos-a with a cross compiler
 #    (aihc-linux-cross). It fills the cache of aihc with each Hackage
 #    package and answer that a build for linux-amd64 needs.
@@ -22,6 +21,13 @@
 # of vendor/aihc, in an environment that has nothing of the host but HOME:
 # the Nix paths of the dev shell, and the release toolchain of the target
 # (nix/release-toolchain.nix). These builds fetch their sources from Hackage.
+# The configuration directory is an empty one of OUT, so that the settings
+# of the user's build cache (~/.config/aihc/cache.toml) take no part.
+#
+# No package of these builds has a grammar for happy: only pretty-show
+# does, which only AIHC's tests need. AIHC 0.3.6 cannot build happy-lib
+# 2.1.7 (its sublibraries import a module that another one reexports), so
+# there is no happy, and a build that wanted one would stop.
 #
 # Step 6 runs in the Nix sandbox, without the network, on the Linux builder
 # of Nix: on a Mac, Determinate Nix has one. Its toolchain is that of AIHC's
@@ -32,7 +38,7 @@ set -euo pipefail
 
 stage1=$(cd "$(dirname "${1:?usage: release-builds.sh STAGE1 OUT}")" && pwd)/$(basename "$1")
 out=${2:?usage: release-builds.sh STAGE1 OUT}
-mkdir -p "$out"
+mkdir -p "$out/config"
 out=$(cd "$out" && pwd)
 here=$(cd "$(dirname "$0")/.." && pwd)
 cd "$here"
@@ -48,8 +54,8 @@ clean() { # target command...
 	local target=$1
 	shift
 	# shellcheck disable=SC2016 # The inner shell expands them.
-	env -i HOME="$HOME" PATH="$dev_path" \
-		AIHC_HSC2HS="$out/tools/hsc2hs.sh" AIHC_HAPPY="$out/tools/happy.sh" \
+	env -i HOME="$HOME" PATH="$dev_path" XDG_CONFIG_HOME="$out/config" \
+		AIHC_HSC2HS="$out/tools/hsc2hs.sh" AIHC_HAPPY="$here/scripts/missing-tool.sh" \
 		bash -c '. "$0"; exec "$@"' "$out/toolchain-$target.sh" "$@"
 }
 
@@ -61,12 +67,11 @@ checkout() { # name
 	echo "$out/$1"
 }
 
-# 1. The tools, from Hackage. STAGE1 does not carry the core libraries or
-# the runtime headers: they come from vendor/aihc. The packages under
-# hsc2hs need hsc2hs, so it is built with the interpreted one, as the
-# bootstrap does (scripts/hsc2hs.sh, with the sources of
-# scripts/fetch-sources.py through the C preprocessor as in
-# scripts/bootstrap.py); happy is then built with the hsc2hs built here.
+# 1. hsc2hs, from Hackage. STAGE1 does not carry the core libraries or the
+# runtime headers: they come from vendor/aihc. The packages under hsc2hs
+# need hsc2hs, so it is built with the interpreted one, as the bootstrap
+# does (scripts/hsc2hs.sh, with the sources of scripts/fetch-sources.py
+# through the C preprocessor as in scripts/bootstrap.py).
 interpreter=$(nix build .#interpreter --print-out-paths --no-link)/bin/aihc-bootstrap
 tool() { # name release hsc2hs
 	clean apple-arm64 env XDG_CACHE_HOME="$out/tools/cache" \
@@ -98,19 +103,8 @@ hsc2hs_datadir=$hackage/hsc2hs-0.68.10/data
 export hsc2hs_datadir
 exec $out/tools/hsc2hs/bin/hsc2hs "\$@"
 EOF
-cat >"$out/tools/happy.sh" <<EOF
-#!/bin/sh
-# happy 2.1.7, built by the bootstrap, with the templates of happy-lib.
-happy_lib_datadir=$hackage/happy-lib-2.1.7/data
-export happy_lib_datadir
-exec $out/tools/happy/bin/happy "\$@"
-EOF
-chmod +x "$out/tools/hsc2hs.sh" "$out/tools/happy.sh"
+chmod +x "$out/tools/hsc2hs.sh"
 test -f "$hackage/hsc2hs-0.68.10/data/template-hsc.h"
-if [ ! -x "$out/tools/happy/bin/happy" ]; then
-	tool happy happy-2.1.7 "$out/tools/hsc2hs.sh"
-fi
-test -d "$hackage/happy-lib-2.1.7/data"
 
 stage() { # name compiler target
 	local name=$1 compiler=$2 target=$3 source
@@ -131,9 +125,8 @@ stage macos-b "$out/aihc-macos-a" apple-arm64
 cmp "$out/aihc-macos-a" "$out/aihc-macos-b"
 echo "The two macOS builds are the same."
 
-# 4. hsc2hs and happy for linux-amd64, for step 6. aihc-macos-a carries the
-# core libraries, and the hsc2hs of step 1 runs for the packages under
-# them.
+# 4. hsc2hs for linux-amd64, for step 6. aihc-macos-a carries the core
+# libraries, and the hsc2hs of step 1 runs for the packages under it.
 linux_tool() { # name release
 	clean linux-amd64 env XDG_CACHE_HOME="$out/tools-linux/cache" \
 		AIHC_HAPPY="$here/scripts/missing-tool.sh" \
@@ -145,9 +138,6 @@ mkdir -p "$out/tools-linux"
 if [ ! -x "$out/tools-linux/hsc2hs/bin/hsc2hs" ]; then
 	linux_tool hsc2hs hsc2hs-0.68.10
 fi
-if [ ! -x "$out/tools-linux/happy/bin/happy" ]; then
-	linux_tool happy happy-2.1.7
-fi
 
 # 5. The cross compiler for step 6, and the cache of aihc for its build.
 stage linux-cross "$out/aihc-macos-a" linux-amd64
@@ -156,14 +146,12 @@ stage linux-cross "$out/aihc-macos-a" linux-amd64
 # into the store, where their path depends only on their contents.
 inputs=$out/linux-inputs
 rm -rf "$inputs"
-mkdir -p "$inputs/cache/aihc" "$inputs/hsc2hs" "$inputs/happy"
+mkdir -p "$inputs/cache/aihc" "$inputs/hsc2hs"
 cp "$out/aihc-linux-cross" "$inputs/aihc"
 (cd vendor/aihc && git archive --format=tar HEAD) | (mkdir "$inputs/src" && tar -x -C "$inputs/src")
 cp -R "$out/cache-linux-cross/aihc/hackage" "$out/cache-linux-cross/aihc/hackage-query" "$inputs/cache/aihc/"
 cp -R "$out/tools-linux/hsc2hs/bin" "$inputs/hsc2hs/bin"
 cp -R "$out/tools-linux/cache/aihc/hackage/hsc2hs-0.68.10/data" "$inputs/hsc2hs/data"
-cp -R "$out/tools-linux/happy/bin" "$inputs/happy/bin"
-cp -R "$out/tools-linux/cache/aihc/hackage/happy-lib-2.1.7/data" "$inputs/happy/data"
 nix build --impure -L -o "$out/linux-result" \
 	--expr "(import $here/nix/release-linux.nix {inputs = $inputs;}).stage2"
 cp "$out/linux-result/bin/aihc" "$out/aihc-linux"
