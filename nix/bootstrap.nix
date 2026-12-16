@@ -38,7 +38,7 @@
   # The hash of the sources. AIHC's mirror of Hackage answers for Hackage
   # as it is now, so a new release there changes the plans: Nix then
   # reports the new hash, which goes here.
-  sourcesHash = "sha256-5rkmxLhPZcIyNUVp/WXYyQvlUw/rX9iMpLe0bVZCD10=";
+  sourcesHash = "sha256-61qquFnV5pGWZWfgzcCtr5uwHCHtrb0N8Wad/Ql9ztw=";
 
   # A fixed-output derivation is fetched again only when its name or hash
   # changes. Its name carries the hash of the files that make the plans,
