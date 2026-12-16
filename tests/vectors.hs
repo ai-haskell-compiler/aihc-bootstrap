@@ -102,3 +102,8 @@ main = do
   let vector = U.fromList "vector"
   print (U.length vector, U.unsafeIndex vector 2, U.length (U.empty :: U.Vector Int), V.toList (V.fromList [1, 2, 3 :: Int]))
   print (runST (MU.new 3 >>= fill), runST (MV.replicate 3 0 >>= fill), runST (MG.replicate 3 0 >>= fill . MV.take 3))
+  let numbers = U.fromList [10, 20, 30, 40, 50 :: Int]
+  print (U.toList (U.slice 1 3 numbers), U.toList (U.unsafeTake 2 numbers), U.toList (U.map (* 2) (U.slice 3 2 numbers)))
+  print (U.toList (U.replicate 3 'z'), U.toList (U.concat [U.slice 0 1 numbers, U.empty, U.slice 4 1 numbers]))
+  print (U.toList (U.replicate 4 (0 :: Int) U.// [(1, 5), (3, 6), (1, 7)]), U.toList numbers)
+  print (U.toList (U.create (MU.replicate 3 'a' >>= \v -> MU.write v 2 'c' >> pure v)))

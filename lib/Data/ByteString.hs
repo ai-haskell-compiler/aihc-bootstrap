@@ -175,6 +175,17 @@ split byte = splitWith (== byte)
 
 -- ---- Whole-string functions ----
 
+-- At most that many bytes from the seed, and the seed after them if the
+-- count stopped the bytes.
+unfoldrN :: Int -> (a -> Maybe (Word8, a)) -> a -> (ByteString, Maybe a)
+unfoldrN count f seed = go count seed []
+  where
+    go n current made
+      | n <= 0 = (pack (P.reverse made), Just current)
+      | otherwise = case f current of
+          Nothing -> (pack (P.reverse made), Nothing)
+          Just (w, next) -> go (n - 1) next (w : made)
+
 map :: (Word8 -> Word8) -> ByteString -> ByteString
 map f bytes = pack (P.map f (unpack bytes))
 

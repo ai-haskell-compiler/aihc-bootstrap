@@ -5,8 +5,13 @@ module Foreign.Ptr where
 -- of a ByteString to a function that reads them.
 
 import Data.ByteString (ByteString)
+import qualified Data.ByteString as B
 
 newtype Ptr a = Ptr ByteString
 
 castPtr :: Ptr a -> Ptr b
 castPtr (Ptr bytes) = Ptr bytes
+
+-- The bytes from that many on.
+plusPtr :: Ptr a -> Int -> Ptr b
+plusPtr (Ptr bytes) offset = Ptr (B.drop offset bytes)

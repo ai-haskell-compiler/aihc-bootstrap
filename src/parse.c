@@ -1467,15 +1467,12 @@ static Expr *parse_expression(Parser *parser)
        = body                               (the separator is = or ->)
        | guard = body | guard = body
    and then optionally `where` and local bindings. */
-static void parse_rhs(Parser *parser, const char *separator,
-                      Alternative *alternative)
+/* The guards of an alternative, each with its body. A `|` after a body
+   without guards is not a guard: it belongs to what is around, as in
+       [case x of A -> y; _ -> z | x <- xs] */
+static void parse_guards(Parser *parser, const char *separator,
+                         Guard **last_guard)
 {
-    Guard **last_guard = &alternative->guards;
-
-    if (!next_is(parser, T_RESERVED, "|")) {
-        expect(parser, T_RESERVED, separator, "definition syntax");
-        alternative->body = parse_expression(parser);
-    }
     while (next_is(parser, T_RESERVED, "|")) {
         Guard *guard = xmalloc(sizeof(Guard));
         Qualifier **last = &guard->qualifiers;
@@ -1506,6 +1503,17 @@ static void parse_rhs(Parser *parser, const char *separator,
         guard->body = parse_expression(parser);
         *last_guard = guard;
         last_guard = &guard->next;
+    }
+}
+
+static void parse_rhs(Parser *parser, const char *separator,
+                      Alternative *alternative)
+{
+    if (!next_is(parser, T_RESERVED, "|")) {
+        expect(parser, T_RESERVED, separator, "definition syntax");
+        alternative->body = parse_expression(parser);
+    } else {
+        parse_guards(parser, separator, &alternative->guards);
     }
     if (next_is(parser, T_RESERVED, "where")) {
         const Token *token = peek(parser);

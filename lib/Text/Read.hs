@@ -4,7 +4,7 @@ module Text.Read where
 -- written yet; the instances here are for numbers, characters, strings,
 -- lists and a few small types, which is what AIHC reads.
 
-import Data.Char (chr, digitToInt, isDigit, isHexDigit, isOctDigit, isSpace, ord, readLitChar)
+import Data.Char (chr, digitToInt, isAlpha, isAlphaNum, isDigit, isHexDigit, isOctDigit, isSpace, ord, readLitChar)
 import Data.Int
 import Data.Word
 
@@ -42,6 +42,52 @@ read :: Read a => String -> a
 read string = case readEither string of
   Right a -> a
   Left message -> error message
+
+-- The reader inside parentheses, or also without them when the flag is
+-- False.
+readParen :: Bool -> ReadS a -> ReadS a
+readParen mandatory reader = if mandatory then inParens else optional
+  where
+    optional string = reader string ++ inParens string
+    inParens string = [(a, rest'') | ("(", rest) <- lex string, (a, rest') <- optional rest, (")", rest'') <- lex rest']
+
+-- The first lexeme of the string, as the Haskell Report defines it, with
+-- the rest of the string. At the end of the string the lexeme is "". As in
+-- GHC, a gap in a string literal stays as it is written.
+lex :: ReadS String
+lex string = case string of
+  "" -> [("", "")]
+  c : rest
+    | isSpace c -> lex (dropWhile isSpace rest)
+    | c == '\'' -> [('\'' : char ++ "'", rest'') | (char, '\'' : rest'') <- lexLitChar rest, char /= "'"]
+    | c == '"' -> [('"' : text, rest') | (text, rest') <- lexString rest]
+    | c `elem` ",;()[]{}_`" -> [([c], rest)]
+    | isSymbol c -> let (more, rest') = span isSymbol rest in [(c : more, rest')]
+    | isAlpha c -> let (more, rest') = span isNamePart rest in [(c : more, rest')]
+    | isDigit c -> let (digits, rest') = span isDigit rest in [(c : digits ++ fraction, rest'') | (fraction, rest'') <- lexFraction rest']
+    | otherwise -> []
+  where
+    isSymbol c = c `elem` "!@#$%&*+./<=>?\\^|:-~"
+    isNamePart c = isAlphaNum c || c `elem` "_'"
+    lexString text = case text of
+      '"' : rest -> [("\"", rest)]
+      _ -> [(item ++ more, rest'') | (item, rest') <- lexStringItem text, (more, rest'') <- lexString rest']
+    lexStringItem text = case text of
+      '\\' : '&' : rest -> [("\\&", rest)]
+      '\\' : c : rest | isSpace c -> let (gap, after) = span isSpace (c : rest) in [('\\' : gap ++ "\\", rest') | '\\' : rest' <- [after]]
+      _ -> lexLitChar text
+    lexFraction text = case text of
+      '.' : c : rest | isDigit c -> [('.' : digits ++ exponent, rest'') | let (digits, rest') = span isDigit (c : rest), (exponent, rest'') <- lexExponent rest']
+      _ -> lexExponent text
+    lexExponent text = case text of
+      e : rest | e `elem` "eE" ->
+        [(e : sign : digits, rest'') | sign : rest' <- [rest], sign `elem` "+-", (digits@(_ : _), rest'') <- [span isDigit rest']]
+          ++ [(e : digits, rest') | (digits@(_ : _), rest') <- [span isDigit rest]]
+      _ -> [("", text)]
+
+-- One character of a literal, as it is written, with the rest.
+lexLitChar :: ReadS String
+lexLitChar string = [(take (length string - length rest) string, rest) | (_, rest) <- readLitChar string]
 
 -- ---- Pieces ----
 

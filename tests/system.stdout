@@ -49,3 +49,5 @@ ExitSuccess
 ExitFailure 2
 (True,False)
 False
+True
+False

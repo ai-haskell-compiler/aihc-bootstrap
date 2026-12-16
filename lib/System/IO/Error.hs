@@ -32,3 +32,7 @@ ioeGetErrorString (IOError message) =
 -- The interpreter's files are never locked against the process itself.
 isAlreadyInUseError :: IOError -> Bool
 isAlreadyInUseError _ = False
+
+-- What hGetLine raises at the end of its input.
+isEOFError :: IOError -> Bool
+isEOFError (IOError message) = message == "end of file"

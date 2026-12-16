@@ -3,6 +3,7 @@
 module Main where
 
 import qualified Data.ByteString as BS
+import qualified Data.ByteString.Builder as BB
 import qualified Data.ByteString.Char8 as BS8
 import qualified Data.ByteString.Lazy as BL
 import qualified Data.Text as T
@@ -44,3 +45,6 @@ main = do
   BS8.putStrLn "bytes to stdout"
   print (BS.indexMaybe "abc" 1, BS.indexMaybe "abc" 3, BS.indexMaybe "abc" (-1), BS8.indexMaybe "abc" 2, BS8.indexMaybe "" 0)
   print (BL.foldrChunks (\c n -> BS.length c + n) 0 (BL.fromChunks ["ab", "", "cd"]), BS.concat (BL.foldrChunks (:) [] (BL.fromChunks ["ab", "", "cd"])))
+  let count n = if n > 3 then Nothing else Just (fromIntegral n + 48, n + 1 :: Int)
+  print (BS.unfoldrN 2 count 0, BS.unfoldrN 10 count 0, BS.unfoldrN 0 count 0)
+  print (BL.toStrict (BB.toLazyByteString (BB.byteStringHex (BS.pack [0, 9, 10, 255, 171]))))

@@ -95,14 +95,14 @@ interpreter: it fetches the sources itself, keeps everything in
 packages that are done. `scripts/bootstrap.py` does the work:
 
 - The packages are those of the plan that `scripts/plan.py` makes: AIHC's
-  executable with every optional feature off, 54 packages. Nothing
+  executable with every optional feature off, 55 packages. Nothing
   compiled makes it, and none is committed. The script reads the `.cabal`
   files of `vendor/aihc` and of Hackage (from AIHC's mirror,
   hackage.aihc.app) and chooses as AIHC's own planner does: newest
   version first, deprecated ones last, newest revision of each `.cabal`
   file. Where AIHC's PubGrub solver would back out of a choice, the script
   rules out the version it chose before and starts again. Any other
-  conflict stops it. The plan records the SHA-256 of each of the 45
+  conflict stops it. The plan records the SHA-256 of each of the 46
   Hackage packages' archive and `.cabal` file.
 - A `.hsc` file goes through hsc2hs from Hackage, run in the interpreter
   too (`scripts/hsc2hs.sh`), after the C preprocessor has read its
@@ -118,9 +118,10 @@ packages that are done. `scripts/bootstrap.py` does the work:
   earlier run in `bootstrap/timings.tsv`. It can be started and quit at
   any time; `--once` prints the state once instead.
 
-All of it is about 4.2 hours of processor time. With `--jobs 8` on an
-Apple M4 Pro the run takes 3.4 hours, the longest chain of packages that
-need each other, of which AIHC's own library and executable are 1.3.
+All of it is about 4.8 hours of processor time. With `--jobs 8` on an
+Apple M4 Pro the run takes 3.7 hours, the longest chain of packages that
+need each other, of which AIHC's own packages (aihc-resolve, aihc-tc
+and aihc) are 2.3.
 For AIHC 0.3.3, the compiler that came out was, byte for byte, the one
 that the released AIHC 0.3.3 builds from the same plan, and so was every
 file in the store on the way. Only the `.times` files of the build directories
@@ -146,7 +147,7 @@ AIHC_CORE_LIBS_ROOT=$PWD/vendor/aihc \
 `AIHC_CORE_LIBS_ROOT` tells the runner where the sources of AIHC's core
 libraries are, since that compiler does not carry them.
 
-- `--full` builds AIHC's executable with no feature turned off, 132
+- `--full` builds AIHC's executable with no feature turned off, 104
   packages, from the plan that `scripts/plan.py --full` makes.
 - `-O LEVEL` sets the optimisation level of every package.
 - Template Haskell splices run as native code

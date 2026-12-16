@@ -115,13 +115,24 @@ mask_ action = action
 uninterruptibleMask_ :: IO a -> IO a
 uninterruptibleMask_ action = action
 
--- Never raised: there are no asynchronous exceptions.
-data SomeAsyncException = SomeAsyncException
+-- Any asynchronous exception. The interpreter raises none itself, but a
+-- program can throw one to its own thread.
+data SomeAsyncException = forall e. Exception e => SomeAsyncException e
 
 instance Show SomeAsyncException where
-  show _ = "SomeAsyncException"
+  show (SomeAsyncException e) = show e
 
-instance Exception SomeAsyncException
+instance Exception SomeAsyncException where
+  displayException (SomeAsyncException e) = displayException e
+
+-- The toException and fromException of an asynchronous exception.
+asyncExceptionToException :: Exception e => e -> SomeException
+asyncExceptionToException e = toException (SomeAsyncException e)
+
+asyncExceptionFromException :: Exception e => SomeException -> Maybe e
+asyncExceptionFromException exception = case fromException exception of
+  Just (SomeAsyncException e) -> cast e
+  Nothing -> Nothing
 
 -- An exception a program can raise without declaring a type for it.
 data ArithException = DivideByZero | Overflow

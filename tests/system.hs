@@ -105,6 +105,12 @@ main = do
   forM_ [ExitSuccess, ExitFailure 2] print
   print (ExitFailure 2 == ExitFailure 2, ExitSuccess == ExitFailure 0)
 
+  writeFile (root </> "tool") "#!/bin/sh\n"
+  permissions <- getPermissions (root </> "tool")
+  print (executable permissions)
+  setPermissions (root </> "tool") (setOwnerExecutable True permissions)
+  print . executable =<< getPermissions (root </> "tool")
+
   removeDirectoryRecursive root
   print =<< doesPathExist root
   removePathForcibly root

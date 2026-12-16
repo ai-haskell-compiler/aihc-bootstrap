@@ -84,3 +84,10 @@ int32BE i = word32BE (fromIntegral i)
 
 int64BE :: Int64 -> Builder
 int64BE i = word64BE (fromIntegral i)
+
+-- Each byte as two lowercase hexadecimal digits.
+byteStringHex :: ByteString -> Builder
+byteStringHex bytes = string8 (concatMap hex (B.unpack bytes))
+  where
+    hex w = [digit (w `shiftR` 4), digit (w `mod` 16)]
+    digit d = "0123456789abcdef" !! fromIntegral d
