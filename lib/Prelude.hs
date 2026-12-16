@@ -18,6 +18,8 @@ module Prelude
     ReadS,
     reads,
     read,
+    readParen,
+    lex,
     rationalLiteral,
   )
 where
@@ -32,7 +34,7 @@ import Data.List (foldl1, foldr1, scanl)
 import Data.Ratio (rationalLiteral)
 import GHC.Float ()
 import System.IO.Error (IOError, ioError, userError)
-import Text.Read (Read (..), ReadS, read, reads)
+import Text.Read (Read (..), ReadS, lex, read, readParen, reads)
 
 infixr 9 .
 

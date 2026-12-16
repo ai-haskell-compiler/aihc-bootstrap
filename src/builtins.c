@@ -304,6 +304,16 @@ static Value *builtin_aihc_clone_file(Value **arguments)
     return make_io_result(make_int(1));
 }
 
+/* aihc_cpu_time_ns :: IO Word64
+   AIHC's C function that gives the processor time of the process. It
+   answers 0 where the platform cannot give it, and AIHC takes the
+   monotonic clock instead; the interpreter answers 0. */
+static Value *builtin_aihc_cpu_time_ns(Value **arguments)
+{
+    (void)arguments;
+    return make_io_result(make_int(0));
+}
+
 static const Builtin builtins[] = {
     { "getArgs", 1, builtin_getArgs },
     { "lookupEnv", 2, builtin_lookupEnv },
@@ -375,6 +385,7 @@ static const Builtin builtins[] = {
     { "setFileMode", 3, builtin_setFileMode },
     { "setFileModified", 3, builtin_setFileModified },
     { "aihc_clone_file", 3, builtin_aihc_clone_file },
+    { "aihc_cpu_time_ns", 1, builtin_aihc_cpu_time_ns },
     { "deepForce", 2, builtin_deepForce },
     { "dataFields", 2, builtin_dataFields },
     { "dataRebuild", 3, builtin_dataRebuild },

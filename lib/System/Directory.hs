@@ -49,7 +49,8 @@ pathIsSymbolicLink :: FilePath -> IO Bool
 pathIsSymbolicLink = isSymbolicLink
 
 -- The permission bits of a file. Of upstream's interface, AIHC only makes
--- a file read-only or writable for its owner.
+-- a file read-only, writable or executable for its owner, and asks whether
+-- a file is executable.
 newtype Permissions = Permissions Int
   deriving (Eq, Show)
 
@@ -64,6 +65,15 @@ setPermissions path (Permissions mode) = setFileMode path mode >>= \ok ->
 setOwnerWritable :: Bool -> Permissions -> Permissions
 setOwnerWritable writable (Permissions mode) =
   Permissions (if writable then mode .|. 128 else mode .&. complement 128)
+
+setOwnerExecutable :: Bool -> Permissions -> Permissions
+setOwnerExecutable runnable (Permissions mode) =
+  Permissions (if runnable then mode .|. 64 else mode .&. complement 64)
+
+-- Upstream asks the system whether the user may run the file; here the
+-- owner's bit answers.
+executable :: Permissions -> Bool
+executable (Permissions mode) = mode .&. 64 /= 0
 
 -- The names in the directory, without "." and "..", in no particular order.
 listDirectory :: FilePath -> IO [FilePath]

@@ -126,6 +126,11 @@ hGetLine (Handle handle) = handleRead handle True >>= \found -> case found of
   Just bytes -> pure (bytesToString bytes)
   Nothing -> throwIO (IOError "end of file")
 
+-- Only AIHC's REPL reads one character at a time, which the bootstrap
+-- does not run.
+hGetChar :: Handle -> IO Char
+hGetChar _ = interpreterTodo "System.IO.hGetChar"
+
 -- Everything that is left. It is read now, not as it is needed.
 hGetContents :: Handle -> IO String
 hGetContents (Handle handle) = handleRead handle False >>= \found -> case found of
@@ -181,3 +186,5 @@ foreign import prim "handleRead" handleRead :: Int -> Bool -> IO (Maybe Bytes)
 foreign import prim "bytesToString" bytesToString :: Bytes -> String
 
 foreign import prim "processId" processId :: IO Int
+
+foreign import prim "interpreterTodo" interpreterTodo :: String -> a

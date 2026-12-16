@@ -2,14 +2,14 @@ module Data.Vector where
 
 -- A vector that is not changed: a part of an array.
 
-import Control.Monad.ST (ST, unsafeIOToST)
+import Control.Monad.ST (ST, runST, unsafeIOToST)
 import Data.Vector.Mutable (MVector (..))
 import Interpreter.Array (MutableArray)
 import qualified Interpreter.Array as A
-import Prelude hiding (length, null)
+import Prelude hiding (concat, length, map, null, replicate)
 import qualified Prelude as P
 
-infixl 9 !
+infixl 9 !, //
 
 data Vector a = Vector Int Int (MutableArray a)
 
@@ -53,6 +53,39 @@ unsafeFreeze (MVector start count elements) = pure (Vector start count elements)
 
 unsafeThaw :: Vector a -> ST s (MVector s a)
 unsafeThaw (Vector start count elements) = pure (MVector start count elements)
+
+replicate :: Int -> a -> Vector a
+replicate count a = fromList (P.replicate count a)
+
+map :: (a -> b) -> Vector a -> Vector b
+map f vector = fromList (P.map f (toList vector))
+
+concat :: [Vector a] -> Vector a
+concat vectors = fromList (P.concatMap toList vectors)
+
+-- A part of the vector. It shares the elements.
+slice :: Int -> Int -> Vector a -> Vector a
+slice from count (Vector start total elements) =
+  if from < 0 || count < 0 || from + count > total
+    then error "Data.Vector.slice: the part is out of range"
+    else Vector (start + from) count elements
+
+unsafeTake :: Int -> Vector a -> Vector a
+unsafeTake count = slice 0 count
+
+-- The vector that the action makes.
+create :: ST s (MVector s a) -> Vector a
+create action = runST (action >>= unsafeFreeze)
+
+-- A copy of the vector with the element at each index replaced; of two
+-- for one index the last counts.
+(//) :: Vector a -> [(Int, a)] -> Vector a
+(//) vector updates = runST (thaw vector >>= \copy -> mapM_ (\(i, a) -> write copy i a) updates >> unsafeFreeze copy)
+  where
+    write (MVector start count elements) i a =
+      if i < 0 || i >= count
+        then error "Data.Vector.//: the index is out of range"
+        else unsafeIOToST (A.write elements (start + i) a)
 
 instance Eq a => Eq (Vector a) where
   (==) a b = toList a == toList b
