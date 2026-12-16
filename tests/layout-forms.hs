@@ -36,6 +36,11 @@ describe :: View Int -> String
 describe Empty = "empty"
 describe (a :< b) = show a ++ " then " ++ show b
 
+-- A case with alternatives on one line, in a list comprehension: the |
+-- after the last alternative ends the case.
+evens :: [Int] -> [String]
+evens xs = [case x `mod` 2 of 0 -> "even"; _ -> "odd" | x <- xs]
+
 main :: IO ()
 main = do
   putStrLn (describe (1 :< Just 2))
@@ -46,3 +51,4 @@ main = do
   print (pairs "x=1")
   print (pairs "y")
   both 5
+  print (evens [1, 2, 3])

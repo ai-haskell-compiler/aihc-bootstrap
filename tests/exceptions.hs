@@ -26,6 +26,13 @@ describe result = case result of
 lazyFailure :: String
 lazyFailure = throw (Failure "thrown in pure code")
 
+data Stop = Stop
+  deriving (Show)
+
+instance Exception Stop where
+  toException = asyncExceptionToException
+  fromException = asyncExceptionFromException
+
 main :: IO ()
 main = do
   first <- try (putStrLn "running")
@@ -43,6 +50,13 @@ main = do
   -- A handler for SomeException catches everything.
   catch (throwIO Other) (\e -> case (e :: SomeException) of
     SomeException inner -> putStrLn ("any: " ++ show inner))
+  -- An exception of its own that counts as asynchronous.
+  r <- try (throwIO Stop)
+  putStrLn (either (\e -> "async: " ++ show (e :: SomeAsyncException)) (\() -> "none") r)
+  r' <- try (throwIO Stop)
+  putStrLn (either (\e -> "stop: " ++ show (e :: Stop)) (\() -> "none") r')
+  putStrLn (maybe "Other is not async" show (fromException (toException Other) :: Maybe SomeAsyncException))
+  putStrLn (maybe "Stop is not async" show (fromException (toException Stop) :: Maybe SomeAsyncException))
   -- Leaving through an exception that nothing catches.
   putStrLn "exiting"
   exitWith (ExitFailure 3)

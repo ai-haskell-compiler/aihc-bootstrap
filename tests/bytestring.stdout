@@ -20,3 +20,5 @@
 bytes to stdout
 (Just 98,Nothing,Nothing,Just 'c',Nothing)
 (4,"abcd")
+(("01",Just 2),("0123",Nothing),("",Just 0))
+"00090affab"

@@ -6,6 +6,24 @@ import Data.Word (Word8)
 import Numeric (readDec, readHex, readInt, readOct, showHex, showOct)
 import Text.Read (readEither, readMaybe)
 
+-- A record read with lex and readParen, as a hand-written Read instance
+-- does it.
+data Pair = Pair Int Bool
+  deriving (Show)
+
+instance Read Pair where
+  readsPrec precedence =
+    readParen
+      (precedence > 10)
+      ( \text ->
+          [ (Pair n b, rest3)
+          | ("Pair", rest0) <- lex text,
+            (n, rest1) <- readsPrec 11 rest0,
+            ("{", rest2) <- lex rest1 ++ [("{", rest1)],
+            (b, rest3) <- readsPrec 11 rest2
+          ]
+      )
+
 ints :: [String]
 ints = ["42", " 42 ", "-7", "- 7", "+7", "0x1F", "0X1f", "0o17", "007", "(5)", "((-5))", "( 5", "5)", "", " ", "abc", "4 2", "42abc", "1.5", "1e3", "1e", "1.", "0x", "0xg", "--1", "12345678901"]
 
@@ -27,3 +45,8 @@ main = do
   print (map (\n -> showHex n "") [1 :: Int, 15, 16, 4095, 65536])
   print (readHex "ff rest" :: [(Int, String)], readHex "FFg" :: [(Int, String)], readHex "xyz" :: [(Int, String)], readHex "" :: [(Int, String)])
   print (readOct "178" :: [(Int, String)], readDec "12x" :: [(Integer, String)], readInt 2 (`elem` "01") digitToInt "10112" :: [(Int, String)])
+  print (map lex ["", "  abc def", "'x' y", "\"a\\\"b\" c", "12.5e-3x", "1.x", "(+)", "<=> a", "x_1' y", "[1]", "\\x"])
+  print (lex "'\\n' z", lex "\"\\  \\a\" b", lex "#")
+  print (reads "Pair 3 True rest" :: [(Pair, String)])
+  print (reads "(Pair (-3) False)" :: [(Pair, String)], reads "((Pair 1 True))" :: [(Pair, String)])
+  print (readsPrec 11 "Pair 1 True" :: [(Pair, String)], readsPrec 11 "(Pair 1 True)" :: [(Pair, String)])

@@ -5,4 +5,8 @@ caught Failure: thrown in pure code
 caught Failure: thrown in pure code
 caught Failure: passed on
 any: Other
+async: Stop
+stop: Stop
+Other is not async
+Stop
 exiting
