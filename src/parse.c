@@ -141,13 +141,21 @@ static int next_item(Parser *parser, Block *block)
     } else if (token_is(peek(parser), T_RESERVED, "where")
                || token_is(peek(parser), T_RESERVED, "then")
                || token_is(peek(parser), T_RESERVED, "else")
-               || token_is(peek(parser), T_RESERVED, "in")) {
+               || token_is(peek(parser), T_RESERVED, "in")
+               || token_is(peek(parser), T_RESERVED, "|")) {
         /* These never start an item, whatever column they are in: they
            belong to something around the block. An `in` in the column of
            a let's bindings ends them:
                let x = case y of
                        ...
-               in x */
+               in x
+           and so does the next guard of an alternative, in the column of
+           the statements of the guard before it:
+               Nothing
+                 | c -> do
+                 a
+                 | otherwise -> do
+                 b */
         found = 0;
     } else if (token_is(peek(parser), T_SPECIAL, ")")
                || token_is(peek(parser), T_SPECIAL, "]")
