@@ -11,7 +11,9 @@ OUT gets:
 - packages/NAME-VERSION: each Hackage package of either plan, unpacked,
   with the revision of its .cabal file that the plan names;
 - tools/hsc2hs-VERSION: the hsc2hs of Hackage that the bootstrap runs in
-  the interpreter, checked against the SHA-256 below.
+  the interpreter, and builds, with the revision of its .cabal file that
+  allows the plans' base, containers and filepath; both are checked
+  against the SHA-256s below.
 
 Everything here is a source file. In the flake, OUT is a fixed-output
 derivation (nix/bootstrap.nix): its hash is written down, so every build
@@ -26,8 +28,10 @@ import tarfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import plan  # noqa: E402
 
-# hsc2hs from Hackage: the release, and the SHA-256 of its archive.
-HSC2HS = ('hsc2hs-0.68.10', '6f4e34d788fe2ca7091ee0a10307ee8a7c060a1ba890f2bffad16a7d4d5cef76')
+# hsc2hs from Hackage: the release, and the SHA-256 of its archive and of
+# the newest revision of its .cabal file (revision 5).
+HSC2HS = ('hsc2hs-0.68.10', '6f4e34d788fe2ca7091ee0a10307ee8a7c060a1ba890f2bffad16a7d4d5cef76',
+          '39b25fd929b02b01a3fe59fec7ca8b2da6f0f9e282276b7a84e63a4702c4d725')
 
 
 def unpack(data, release, target):
@@ -69,11 +73,16 @@ def main():
             unpack(hackage.archives[release], release, target)
             with open(target + '/' + row[0] + '.cabal', 'wb') as file:
                 file.write(hackage.cabal_files[release])
-    release, sha256 = HSC2HS
+    release, sha256, cabal_sha256 = HSC2HS
     data = plan.get(plan.HACKAGE + release + '/' + release + '.tar.gz')
     if data is None or hashlib.sha256(data).hexdigest() != sha256:
         sys.exit('%s is not the archive it should be' % release)
+    cabal = plan.get(plan.HACKAGE + release + '/hsc2hs.cabal')
+    if cabal is None or hashlib.sha256(cabal).hexdigest() != cabal_sha256:
+        sys.exit('%s has not the .cabal file it should have' % release)
     unpack(data, release, out + '/tools/' + release)
+    with open(out + '/tools/' + release + '/hsc2hs.cabal', 'wb') as file:
+        file.write(cabal)
 
 
 if __name__ == '__main__':

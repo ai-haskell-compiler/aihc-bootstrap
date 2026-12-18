@@ -76,8 +76,8 @@ nix build --option sandbox true .#bootstrap-stage1   # AIHC at -O 1, all feature
 ```
 
 These build AIHC with AIHC in the interpreter, in Nix's sandbox, and leave
-the compiler in `result/bin/aihc` with the plan, times and logs of the run
-beside it (`nix/bootstrap.nix`). Nix on macOS sandboxes nothing unless it
+the compiler in `result/bin/aihc` and hsc2hs in `result/bin/hsc2hs`, with
+the plan, times and logs of the run beside it (`nix/bootstrap.nix`). Nix on macOS sandboxes nothing unless it
 is told to; on Linux it does by default.
 
 - `bootstrap-sources` is the one step with the network: a fixed-output
@@ -108,6 +108,14 @@ packages that are done. `scripts/bootstrap.py` does the work:
   too (`scripts/hsc2hs.sh`), after the C preprocessor has read its
   sources. No other source preprocessor is needed or used, so no program
   that GHC built takes part.
+- hsc2hs is built as well, as an executable, by the same AIHC and from the
+  same packages, beside AIHC itself (the line of kind `tool` that the
+  script adds to the plan). unix needs hsc2hs and hsc2hs needs unix,
+  through process, so an AIHC without an hsc2hs could not easily build
+  one. It is in `build/bootstrap/hsc2hs`: `bin/hsc2hs` gives the
+  executable in `libexec` its template, from `share/hsc2hs`, and can be
+  named by `AIHC_HSC2HS`. Its `.cabal` file is Hackage's revision 5, which
+  allows the base, containers and filepath of the plans.
 - Each package is built by an AIHC of its own, without optimisation
   (`-O 0`), as soon as the packages it needs are done. `--jobs N` sets how
   many run at once; one can need 5 GB.
@@ -212,15 +220,17 @@ does every step on a Mac, from the compiler of `nix build
 .#bootstrap-stage1`. The builds of steps 1 to 5 are not sandboxed: AIHC
 fetches their sources from Hackage.
 
-1. It builds the toolchains, and hsc2hs. AIHC finds it through
-   `AIHC_HSC2HS`, a script that sets its data directory
-   (`hsc2hs_datadir`).
+1. It builds the toolchains, and hsc2hs, in `hsc2hs-apple-arm64`. AIHC
+   finds it through `AIHC_HSC2HS`: its `bin/hsc2hs` is
+   `scripts/hsc2hs-wrapper.sh`, which sets its data directory
+   (`hsc2hs_datadir`) to the template in `share/hsc2hs`.
 2. It builds AIHC at `-O 2` for apple-arm64 with AIHC's own
    `scripts/self-compile-stage.sh --embed-core-libs`, in a copy of
    `vendor/aihc` (the script must not run in the submodule itself).
 3. The executable of that build builds macOS once more. The output must be
    the same byte for byte.
-4. That executable builds hsc2hs for linux-amd64.
+4. That executable builds hsc2hs for linux-amd64, in
+   `hsc2hs-linux-amd64`.
 5. It builds AIHC for linux-amd64 with a cross compiler. This compiler,
    and the cache in which AIHC keeps each Hackage package and answer that
    the build needed, are the inputs of step 6.
@@ -232,6 +242,7 @@ fetches their sources from Hackage.
    - no build path in the executables;
    - the macOS one loads only libraries of macOS and needs macOS 12;
    - the Linux one is static;
+   - these three hold for the two hsc2hs executables too;
    - the macOS one builds and runs an example.
 8. Each executable must be the same byte for byte as the one of AIHC's
    own release of the same version, from GitHub.
@@ -246,12 +257,19 @@ a remote store, take no part.
 
 ```sh
 nix run .#package-release -- --out build/dist \
+  --hsc2hs apple-arm64=build/release/hsc2hs-apple-arm64 \
+  --hsc2hs linux-amd64=build/release/hsc2hs-linux-amd64 \
   apple-arm64=build/release/aihc-macos-a linux-amd64=build/release/aihc-linux
 ```
 
 compresses each executable with gzip, as AIHC's own releases do
 (`aihc-VERSION-TARGET.gz`, not a tar archive), and writes `SHA256SUMS`.
-The files depend only on the executables: gzip stores no name or time.
+hsc2hs needs its template, so each of its directories is a tar archive,
+`hsc2hs-0.68.10-TARGET.tar.gz`, of `bin/hsc2hs`, `libexec/hsc2hs` and
+`share/hsc2hs` (the template and hsc2hs's licence) in
+`hsc2hs-0.68.10-TARGET`. Unpacked anywhere, `bin/hsc2hs` can be named by
+`AIHC_HSC2HS`. The files depend only on the executables: gzip stores no
+name or time, and tar no time, owner or order of its own.
 
 ## Type classes without dictionaries
 
