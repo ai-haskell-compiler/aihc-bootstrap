@@ -28,6 +28,7 @@
       ../scripts/bootstrap.py
       ../scripts/run-aihc.sh
       ../scripts/hsc2hs.sh
+      ../scripts/hsc2hs-wrapper.sh
       ../scripts/missing-tool.sh
       ../lib
       ../glue
@@ -38,7 +39,7 @@
   # The hash of the sources. AIHC's mirror of Hackage answers for Hackage
   # as it is now, so a new release there changes the plans: Nix then
   # reports the new hash, which goes here.
-  sourcesHash = "sha256-61qquFnV5pGWZWfgzcCtr5uwHCHtrb0N8Wad/Ql9ztw=";
+  sourcesHash = "sha256-NSJhC0FtbczBuZSyeKyqReQtwW+RT1+FJobqYyWLjis=";
 
   # A fixed-output derivation is fetched again only when its name or hash
   # changes. Its name carries the hash of the files that make the plans,
@@ -61,8 +62,9 @@
     '';
 
   # A stage: scripts/bootstrap.py in a writable copy of the repository. The
-  # output has the compiler in bin/aihc, and the plan, the times and the
-  # logs of the run.
+  # output has the compiler in bin/aihc, hsc2hs in bin/hsc2hs (which runs
+  # libexec/hsc2hs with the template in share/hsc2hs), and the plan, the
+  # times and the logs of the run.
   stage = name: flags: setup:
     pkgs.runCommand "aihc-bootstrap-${name}" {nativeBuildInputs = tools;} ''
       ${exports}
@@ -83,6 +85,7 @@
       fi
       mkdir -p $out/bin
       cp $TMPDIR/out/aihc $out/bin/aihc
+      cp -R $TMPDIR/out/hsc2hs/. $out/
       cp $TMPDIR/out/plan.tsv $TMPDIR/out/results.tsv $out/
       cp -r $TMPDIR/out/logs $out/logs
     '';

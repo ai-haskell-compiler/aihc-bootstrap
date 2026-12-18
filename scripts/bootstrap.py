@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds AIHC with AIHC in the interpreter: every package of the plan, as
 many at once as their dependencies allow, and last
-the aihc library with its executable.
+the aihc library with its executable. hsc2hs is built beside it.
 
 usage: bootstrap.py [--jobs N] [--out DIR] [--sources DIR] [--runner COMMAND] [-O LEVEL] [--full]
 
@@ -25,6 +25,17 @@ the C preprocessor, which the interpreter does not have. AIHC_HSC2HS can
 name another hsc2hs instead. No other source
 preprocessor is needed, and none is used, so that no program that GHC
 built takes part.
+
+The same hsc2hs is also built, as an executable, by the runner, from the
+packages of the plan (it needs base, containers, directory, filepath and
+process). It is the line of kind tool that this script adds to the plan.
+A compiler that the bootstrap made can then build packages with .hsc
+files without the interpreter: unix needs hsc2hs, and hsc2hs needs unix
+through process, so hsc2hs is hard to build without one. It goes to
+DIR/hsc2hs: bin/hsc2hs (scripts/hsc2hs-wrapper.sh) runs libexec/hsc2hs
+with its template in share/hsc2hs, from wherever the directory is copied
+to. AIHC_HSC2HS can
+name it.
 
 Everything goes to DIR (build/bootstrap): the workspace, the store of built
 packages, the logs, results.tsv with when each package started and how long
@@ -69,8 +80,12 @@ NOT_BUILT = ('test', 'tests', 'testsuite', 'test-suite', 'bench', 'benchmark', '
 SPLICE_EXTENSIONS = re.compile(rb'\b(TemplateHaskell|QuasiQuotes)\b')
 # The name AIHC gives the host in a build root.
 HOST = 'arm64-macos-apple' if sys.platform == 'darwin' else 'amd64-linux-gnu'
-# hsc2hs from Hackage, as scripts/fetch-sources.py fetches it.
+# hsc2hs from Hackage, as scripts/fetch-sources.py fetches it, and the
+# line of the plan that builds it: what its executable needs. base is
+# aihc-base.
 HSC2HS = 'hsc2hs-0.68.10'
+HSC2HS_ROW = ['hsc2hs', '0.68.10', 'tool', 'tools/' + HSC2HS, '', '',
+              'aihc-base,containers,directory,filepath,process']
 # What the C preprocessor is told about the platform when it reads hsc2hs.
 # Its conditions only ask for a recent base and process, and for Windows.
 HSC2HS_CPP = ['-E', '-P', '-w', '-undef', '-traditional', '-x', 'c',
@@ -104,7 +119,7 @@ if sources is None:
         open(sources + '/done', 'w').close()
 sources = os.path.abspath(sources)
 plan = sources + ('/plan-full.tsv' if FULL else '/plan.tsv')
-rows = [line.rstrip('\n').split('\t') for line in open(plan)]
+rows = [line.rstrip('\n').split('\t') for line in open(plan)] + [HSC2HS_ROW]
 info = {row[0]: row for row in rows}
 needs = {row[0]: [d for d in row[6].split(',') if d] for row in rows}
 
@@ -123,13 +138,17 @@ def copy_tree(source, target):
 
 def prepare_workspace():
     os.makedirs(workspace, exist_ok=True)
-    shutil.copyfile(plan, out + '/plan.tsv')
+    with open(out + '/plan.tsv', 'w') as file:
+        for row in rows:
+            file.write('\t'.join(row) + '\n')
     for name, version, kind, where, _, _, _ in rows:
         directory = workspace + '/' + name
         if kind == 'local' and not os.path.islink(directory):
             os.symlink(here + '/' + where, directory)
         if kind == 'hackage' and not os.path.isdir(directory):
             copy_tree(sources + '/packages/' + name + '-' + version, directory)
+        if kind == 'tool' and not os.path.isdir(directory):
+            copy_tree(sources + '/' + where, directory)
 
 
 def prepare_hsc2hs():
@@ -194,7 +213,7 @@ def native_splices(name):
     package's splice package, which all its modules share, so the
     workspace's packages that the package needs are linked there."""
     arguments = []
-    for package in info:
+    for package in [n for n in info if info[n][2] != 'tool']:
         arguments += ['--unsafe-disable-th-sandbox', 'aihc' if package == 'aihc-stage1' else package]
     wanted = closure(name)
     for package in sorted({package for package, _ in splice_modules()}):
@@ -219,6 +238,12 @@ def command(name):
                      '-o', out + '/aihc', '--print-timings'] + CONSTRAINTS
     elif kind == 'core':
         arguments = ['install', here + '/vendor/aihc/core-libs/' + name]
+    elif kind == 'tool':
+        # The build of a package's executables takes the packages of the
+        # workspace as local ones, and builds them again under its build
+        # root, not from the store: about as much work as hsc2hs itself,
+        # beside the longer work on AIHC.
+        arguments = ['build', workspace + '/' + name, '-o', out + '/' + name + '/libexec']
     elif kind == 'hackage':
         arguments = ['install', workspace + '/' + name, '--immutable']
         if FULL:
@@ -313,7 +338,22 @@ def build():
         time.time() - start, count['done'], count['failed'], count['skipped']))
     if count['failed'] or count['skipped']:
         sys.exit('the logs are in ' + out + '/logs')
-    print('the compiler is ' + out + '/aihc')
+    install_hsc2hs()
+    print('the compiler is ' + out + '/aihc, and hsc2hs is ' + out + '/hsc2hs/bin/hsc2hs')
+
+
+def install_hsc2hs():
+    """bin/hsc2hs beside the executable that the runner built
+    (scripts/hsc2hs-wrapper.sh), the template that it gives hsc2hs, and
+    hsc2hs's licence."""
+    directory = out + '/hsc2hs'
+    os.makedirs(directory + '/bin', exist_ok=True)
+    os.makedirs(directory + '/share/hsc2hs', exist_ok=True)
+    for file in ('data/template-hsc.h', 'LICENSE'):
+        shutil.copyfile(workspace + '/hsc2hs/' + file,
+                        directory + '/share/hsc2hs/' + os.path.basename(file))
+    shutil.copyfile(here + '/scripts/hsc2hs-wrapper.sh', directory + '/bin/hsc2hs')
+    os.chmod(directory + '/bin/hsc2hs', 0o755)
 
 
 prepare_workspace()

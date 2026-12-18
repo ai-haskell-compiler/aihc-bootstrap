@@ -5,11 +5,13 @@
 #
 # STAGE1 is the aihc of `nix build .#bootstrap-stage1` (bin/aihc). In OUT:
 #
-# 1. hsc2hs, built from Hackage by STAGE1 (tools/).
+# 1. hsc2hs, built from Hackage by STAGE1 (tools/, laid out in
+#    hsc2hs-apple-arm64/).
 # 2. AIHC at -O 2 for apple-arm64, built by STAGE1 (aihc-macos-a).
 # 3. The same, built by that executable (aihc-macos-b). The two must be the
 #    same byte for byte.
-# 4. hsc2hs for linux-amd64, built by aihc-macos-a (tools-linux/).
+# 4. hsc2hs for linux-amd64, built by aihc-macos-a (tools-linux/, laid out
+#    in hsc2hs-linux-amd64/).
 # 5. AIHC for linux-amd64, built by aihc-macos-a with a cross compiler
 #    (aihc-linux-cross). It fills the cache of aihc with each Hackage
 #    package and answer that a build for linux-amd64 needs.
@@ -28,6 +30,11 @@
 # does, which only AIHC's tests need. AIHC 0.3.6 cannot build happy-lib
 # 2.1.7 (its sublibraries import a module that another one reexports), so
 # there is no happy, and a build that wanted one would stop.
+#
+# hsc2hs-TARGET/ has bin/hsc2hs (scripts/hsc2hs-wrapper.sh), which runs
+# libexec/hsc2hs with the template and licence of share/hsc2hs. These two
+# directories are released beside AIHC (scripts/package-release.sh), and
+# the checks of step 7 hold for them too.
 #
 # Step 6 runs in the Nix sandbox, without the network, on the Linux builder
 # of Nix: on a Mac, Determinate Nix has one. Its toolchain is that of AIHC's
@@ -55,7 +62,7 @@ clean() { # target command...
 	shift
 	# shellcheck disable=SC2016 # The inner shell expands them.
 	env -i HOME="$HOME" PATH="$dev_path" XDG_CONFIG_HOME="$out/config" \
-		AIHC_HSC2HS="$out/tools/hsc2hs.sh" AIHC_HAPPY="$here/scripts/missing-tool.sh" \
+		AIHC_HSC2HS="$out/hsc2hs-apple-arm64/bin/hsc2hs" AIHC_HAPPY="$here/scripts/missing-tool.sh" \
 		bash -c '. "$0"; exec "$@"' "$out/toolchain-$target.sh" "$@"
 }
 
@@ -95,16 +102,18 @@ if [ ! -x "$out/tools/hsc2hs/bin/hsc2hs" ]; then
 	done
 	tool hsc2hs hsc2hs-0.68.10 "$here/scripts/hsc2hs.sh"
 fi
-hackage=$out/tools/cache/aihc/hackage
-cat >"$out/tools/hsc2hs.sh" <<EOF
-#!/bin/sh
-# hsc2hs 0.68.10, built by the bootstrap, with its template.
-hsc2hs_datadir=$hackage/hsc2hs-0.68.10/data
-export hsc2hs_datadir
-exec $out/tools/hsc2hs/bin/hsc2hs "\$@"
-EOF
-chmod +x "$out/tools/hsc2hs.sh"
-test -f "$hackage/hsc2hs-0.68.10/data/template-hsc.h"
+# The directory of a release of hsc2hs: its executable, and its template
+# and licence from the Hackage package that AIHC fetched for the build.
+hsc2hs_layout() { # target tools
+	local directory=$out/hsc2hs-$1 package=$2/cache/aihc/hackage/hsc2hs-0.68.10
+	rm -rf "$directory"
+	mkdir -p "$directory/bin" "$directory/libexec" "$directory/share/hsc2hs"
+	cp "$2/hsc2hs/bin/hsc2hs" "$directory/libexec/hsc2hs"
+	cp "$package/data/template-hsc.h" "$package/LICENSE" "$directory/share/hsc2hs/"
+	cp "$here/scripts/hsc2hs-wrapper.sh" "$directory/bin/hsc2hs"
+	chmod 755 "$directory/bin/hsc2hs"
+}
+hsc2hs_layout apple-arm64 "$out/tools"
 
 stage() { # name compiler target
 	local name=$1 compiler=$2 target=$3 source
@@ -138,6 +147,7 @@ mkdir -p "$out/tools-linux"
 if [ ! -x "$out/tools-linux/hsc2hs/bin/hsc2hs" ]; then
 	linux_tool hsc2hs hsc2hs-0.68.10
 fi
+hsc2hs_layout linux-amd64 "$out/tools-linux"
 
 # 5. The cross compiler for step 6, and the cache of aihc for its build.
 stage linux-cross "$out/aihc-macos-a" linux-amd64
@@ -160,31 +170,38 @@ echo "The two Linux builds are the same."
 
 # The checks of AIHC's own release workflow (.github/workflows/release.yml).
 checks=$(checkout checkout-checks)
-for name in macos-a linux; do
+# They hold for the hsc2hs of each target as well.
+macos=("$out/aihc-macos-a" "$out/hsc2hs-apple-arm64/libexec/hsc2hs")
+linux=("$out/aihc-linux" "$out/hsc2hs-linux-amd64/libexec/hsc2hs")
+for executable in "${macos[@]}" "${linux[@]}"; do
 	# A build directory of Nix on macOS is in an executable when a C library
 	# of a cross toolchain was built there.
-	(cd "$checks" && scripts/check-build-paths.sh "$out/aihc-$name" "$here" "$out" "$HOME" /nix/var/nix/builds)
+	(cd "$checks" && scripts/check-build-paths.sh "$executable" "$here" "$out" "$HOME" /nix/var/nix/builds)
 done
-# The macOS executable loads only libraries of macOS, and runs on macOS 12.
-otool -L "$out/aihc-macos-a" | tail -n +2 | awk '{print $1}' | while read -r library; do
-	case "$library" in
-	/usr/lib/* | /System/*) ;;
-	*)
-		echo "aihc-macos-a loads $library, which is not a library of macOS." >&2
+for executable in "${macos[@]}"; do
+	# A macOS executable loads only libraries of macOS, and runs on macOS 12.
+	otool -L "$executable" | tail -n +2 | awk '{print $1}' | while read -r library; do
+		case "$library" in
+		/usr/lib/* | /System/*) ;;
+		*)
+			echo "$executable loads $library, which is not a library of macOS." >&2
+			exit 1
+			;;
+		esac
+	done
+	minimum=$(otool -l "$executable" | awk '/LC_BUILD_VERSION/ {found = 1} found && $1 == "minos" {print $2; exit}')
+	[ "$minimum" = 12.0 ] || {
+		echo "$executable needs macOS $minimum, not 12.0." >&2
 		exit 1
-		;;
-	esac
+	}
 done
-minimum=$(otool -l "$out/aihc-macos-a" | awk '/LC_BUILD_VERSION/ {found = 1} found && $1 == "minos" {print $2; exit}')
-[ "$minimum" = 12.0 ] || {
-	echo "aihc-macos-a needs macOS $minimum, not 12.0." >&2
-	exit 1
-}
-# The Linux executable has no program interpreter and no shared library.
-if clean apple-arm64 readelf -l -d "$out/aihc-linux" | grep -E 'INTERP|NEEDED'; then
-	echo "aihc-linux is not a static executable." >&2
-	exit 1
-fi
+# A Linux executable has no program interpreter and no shared library.
+for executable in "${linux[@]}"; do
+	if clean apple-arm64 readelf -l -d "$executable" | grep -E 'INTERP|NEEDED'; then
+		echo "$executable is not a static executable." >&2
+		exit 1
+	fi
+done
 # The macOS executable builds and runs an example, with the core libraries
 # it carries.
 (cd "$checks" && clean apple-arm64 scripts/release-smoke-test.sh --aihc "$out/aihc-macos-a" --target apple-arm64)
