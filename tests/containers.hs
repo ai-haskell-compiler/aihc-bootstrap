@@ -5,6 +5,8 @@ import qualified Data.IntSet as IntSet
 import Data.List (foldl', sort)
 import qualified Data.Map as LazyMap
 import qualified Data.Map.Strict as Map
+import Data.Sequence (ViewL (..), (|>))
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 
 -- Numbers in an order that is neither ascending nor descending.
@@ -13,6 +15,12 @@ scrambled = [(n * 7919) `mod` 1009 | n <- [1 .. 400]]
 
 big :: Map.Map Int Int
 big = Map.fromList [(n, n * 2) | n <- scrambled]
+
+-- Breadth first through a tree of numbers, with a sequence as the queue.
+breadth :: Seq.Seq Int -> [Int]
+breadth queue = case Seq.viewl queue of
+  EmptyL -> []
+  n :< rest -> n : breadth (rest <> Seq.fromList [c | c <- [2 * n, 2 * n + 1], c < 16])
 
 main :: IO ()
 main = do
@@ -53,3 +61,6 @@ main = do
   let is = IntSet.fromList [5, -1, 3, 5]
   print (is, IntSet.member 3 is, IntSet.toList is, IntSet.toDescList is, IntSet.size is, IntSet.union is (IntSet.singleton 9))
   print (IntSet.difference is (IntSet.fromList [5]), IntSet.intersection is (IntSet.fromList [5, 7]), IntSet.filter (> 0) is, IntSet.delete 3 is)
+  print (breadth (Seq.singleton 1))
+  let q = (Seq.fromList [1, 2] |> 3) <> (Seq.empty |> 4) <> mempty :: Seq.Seq Int
+  print (q, sum q, fmap (* 2) q == Seq.fromList [2, 4, 6, 8], length q)
