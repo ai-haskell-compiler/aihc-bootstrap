@@ -50,6 +50,7 @@ $aihc/bin/aihc/libs/package-plan/src-not-embedded
 $aihc/components/aihc-resolve/src
 $aihc/components/aihc-tc/src
 $aihc/bin/aihc/libs/hackage/src
+$aihc/bin/aihc/libs/doc/src
 $aihc/../aihc-parser/src
 $aihc/../aihc-parser/src-instances/data
 $aihc/../aihc-parser/src-instances/generic

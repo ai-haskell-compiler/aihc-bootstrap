@@ -41,6 +41,18 @@ describe (a :< b) = show a ++ " then " ++ show b
 evens :: [Int] -> [String]
 evens xs = [case x `mod` 2 of 0 -> "even"; _ -> "odd" | x <- xs]
 
+-- Guards of a case alternative in the column of the statements of the do
+-- block before them: the next guard ends that block.
+classify :: Maybe Int -> IO ()
+classify m = case m of
+  Just n -> print n
+  Nothing
+    | null "" -> do
+    putStrLn "empty"
+    putStrLn "guard"
+    | otherwise -> do
+    putStrLn "other"
+
 main :: IO ()
 main = do
   putStrLn (describe (1 :< Just 2))
@@ -52,3 +64,5 @@ main = do
   print (pairs "y")
   both 5
   print (evens [1, 2, 3])
+  classify (Just 4)
+  classify Nothing

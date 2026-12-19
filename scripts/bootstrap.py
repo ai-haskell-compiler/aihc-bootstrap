@@ -234,8 +234,11 @@ def command(name):
         # The executable is built from its main module: the aihc library
         # is then built with it, and all it needs is taken from the store.
         # (Installing the library wants what its tests need as well.)
+        # Not --print-timings: since AIHC 1.0.2 it measures the live heap
+        # after each phase, which needs statistics of the runtime that the
+        # interpreter does not keep.
         arguments = ['build', here + '/vendor/aihc/bin/aihc/exe/Main.hs', '-p', 'aihc',
-                     '-o', out + '/aihc', '--print-timings'] + CONSTRAINTS
+                     '-o', out + '/aihc'] + CONSTRAINTS
     elif kind == 'core':
         arguments = ['install', here + '/vendor/aihc/core-libs/' + name]
     elif kind == 'tool':

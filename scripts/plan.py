@@ -61,6 +61,7 @@ HACKAGE = 'https://hackage.aihc.app/hackage/package/'
 GHC = (9, 12, 4)
 BOOT = [('base', 'aihc-base', '4.21.2.0'),
         ('ghc-bignum', 'aihc-bignum', '1.3'),
+        ('ghc-experimental', 'aihc-experimental', '9.1204.0'),
         ('ghc-heap', 'aihc-heap', '9.12.4'),
         ('ghc-internal', 'aihc-internal', '9.1204.0'),
         ('ghc-prim', 'aihc-prim', '0.13.0'),
