@@ -102,7 +102,7 @@ packages that are done. `scripts/bootstrap.py` does the work:
   version first, deprecated ones last, newest revision of each `.cabal`
   file. Where AIHC's PubGrub solver would back out of a choice, the script
   rules out the version it chose before and starts again. Any other
-  conflict stops it. The plan records the SHA-256 of each of the 46
+  conflict stops it. The plan records the SHA-256 of each of the 45
   Hackage packages' archive and `.cabal` file.
 - A `.hsc` file goes through hsc2hs from Hackage, run in the interpreter
   too (`scripts/hsc2hs.sh`), after the C preprocessor has read its
@@ -126,10 +126,10 @@ packages that are done. `scripts/bootstrap.py` does the work:
   earlier run in `bootstrap/timings.tsv`. It can be started and quit at
   any time; `--once` prints the state once instead.
 
-All of it is about 4.8 hours of processor time. With `--jobs 8` on an
-Apple M4 Pro the run takes 3.7 hours, the longest chain of packages that
+All of it is about 5.1 hours of processor time. With `--jobs 8` on an
+Apple M4 Pro the run takes 3.8 hours, the longest chain of packages that
 need each other, of which AIHC's own packages (aihc-resolve, aihc-tc
-and aihc) are 2.3.
+and aihc) are 2.5.
 For AIHC 0.3.3, the compiler that came out was, byte for byte, the one
 that the released AIHC 0.3.3 builds from the same plan, and so was every
 file in the store on the way. Only the `.times` files of the build directories
